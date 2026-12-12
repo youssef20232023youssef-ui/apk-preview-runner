@@ -11,9 +11,11 @@ def sh(c):
 
 
 def foreground():
-    out = sh("adb shell dumpsys window | grep -m2 -E 'mCurrentFocus|mFocusedApp'").stdout or ""
-    m = re.findall(r"([A-Za-z0-9_.]+)/", out)
-    return m[0] if m else "", out.strip()
+    """Every package named in the focus lines. The focus line can still name the launcher for a
+    frame after the app draws, so the marker text is the primary proof and this is the second."""
+    out = sh("adb shell dumpsys window | grep -m4 -E 'mCurrentFocus|mFocusedApp'").stdout or ""
+    pkgs = re.findall(r"([A-Za-z0-9_.]+)/[A-Za-z0-9_.$]+", out)
+    return pkgs, out.strip()
 
 
 def dump_text():
@@ -32,16 +34,16 @@ def main():
     marker = sys.argv[1]
     wait = int(sys.argv[2]) if len(sys.argv) > 2 else 60
     end = time.time() + wait
-    pkg = ""
+    pkgs = []
     seen = ""
     while time.time() < end:
-        pkg, focus = foreground()
+        pkgs, focus = foreground()
         seen = dump_text()
-        if pkg.startswith("com.nemo") and marker in seen:
-            print("HARNESS OK: foreground %s, marker %r present" % (pkg, marker), flush=True)
+        if any(p.startswith("com.nemo") for p in pkgs) and marker in seen:
+            print("HARNESS OK: foreground %s, marker %r present" % (pkgs, marker), flush=True)
             return 0
         time.sleep(3)
-    print("HARNESS FAILURE: foreground %r, marker %r absent" % (pkg, marker), flush=True)
+    print("HARNESS FAILURE: foreground %r, marker %r absent" % (pkgs, marker), flush=True)
     print("text on screen: %r" % seen[:300], flush=True)
     print("focus: %s" % foreground()[1], flush=True)
     crash = sh("adb logcat -d -b crash | tail -30").stdout or "(empty)"
