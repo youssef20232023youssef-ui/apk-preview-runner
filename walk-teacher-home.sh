@@ -34,10 +34,10 @@ for attempt in 1 2 3; do
 done
 adb exec-out screencap -p > shots/01-top.png || true
 # A short drag, not to the end: this is the frame where the month figures meet the bar.
-adb shell input swipe 540 1500 540 1180 400 </dev/null >/dev/null 2>&1
+adb shell input swipe 540 1700 540 1000 400 </dev/null >/dev/null 2>&1
 sleep 2
 adb exec-out screencap -p > shots/02-midscroll.png || true
-adb shell input swipe 540 1600 540 600 300 </dev/null >/dev/null 2>&1
+adb shell input swipe 540 1700 540 700 300 </dev/null >/dev/null 2>&1
 sleep 2
 adb exec-out screencap -p > shots/03-bottom.png || true
 ls -l shots
