@@ -116,6 +116,37 @@ type_into() {
   return 0
 }
 
+# The keyboard state is read, never assumed: BACK pressed when no keyboard is up leaves the
+# screen, which cost three runs tonight. mInputShown is what the input method reports.
+kb_shown() { adb shell dumpsys input_method </dev/null 2>/dev/null | grep -m1 -o "mInputShown=[a-z]*" | cut -d= -f2; }
+hide_kb() {
+  if [ "$(kb_shown)" = "true" ]; then
+    adb shell input keyevent 4 </dev/null >/dev/null 2>&1
+    sleep 2
+    echo "KEYBOARD_HIDDEN now=$(kb_shown)"
+  else
+    echo "KEYBOARD_ALREADY_DOWN"
+  fi
+  return 0
+}
+# Type into one field by tag, re-aiming until the field itself holds the value.
+type_verified() {
+  local tag="$1" value="$2" n=1 got=""
+  while [ "$n" -le 3 ]; do
+    tap_id "$tag"
+    sleep 1
+    adb shell input text "$value" </dev/null >/dev/null 2>&1
+    sleep 1
+    got=$(filled "$tag")
+    echo "TRY_$tag attempt=$n holds=$got expected=${#value}"
+    [ "$got" = "${#value}" ] && return 0
+    hide_kb
+    n=$((n + 1))
+  done
+  echo "FIELD_$tag NOT_FILLED holds=$got"
+  return 0
+}
+
 landed=""
 for attempt in 1 2 3; do
   adb shell am start -W -n "$P/com.nemo.kids.owner.OwnerLoginActivity" </dev/null >/dev/null 2>&1 || true
@@ -129,17 +160,13 @@ done
 echo "SIGNIN_ON_SCREEN ${landed:-no}"
 adb exec-out screencap -p > shots/01-signin.png
 
-type_into field-user "owner.e2e"
-type_into field-pass "wrongpass1"
-# Hide the keyboard before aiming at the next field: with it up it covers the code field and a
-# tap computed from that frame lands on the keyboard, leaving focus where it was. This cost two
-# runs. BACK here closes the keyboard, because a field was just typed into.
-adb shell input keyevent 4 </dev/null >/dev/null 2>&1
-sleep 2
+type_verified field-user "owner.e2e"
+hide_kb
+type_verified field-pass "wrongpass1"
+hide_kb
 dump
-type_into field-code "000000"
-adb shell input keyevent 4 </dev/null >/dev/null 2>&1
-sleep 2
+type_verified field-code "000000"
+hide_kb
 adb exec-out screencap -p > shots/02-signin-filled.png
 echo "BEFORE_TAP user=$(filled field-user) pass=$(filled field-pass) code=$(filled field-code)"
 
