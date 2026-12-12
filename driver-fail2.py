@@ -64,8 +64,8 @@ def find(needle, exact=False, timeout=30):
     return None
 
 
-def tap(needle, settle=5, timeout=30, exact=False):
-    n = find(needle, exact=exact, timeout=timeout)
+def tap(needle, settle=5, timeout=30, exact=False, last=False):
+    n = find(needle, exact=exact, timeout=timeout, last=last)
     if not n:
         print("missing:", needle, flush=True)
         return False
@@ -102,7 +102,7 @@ def main():
     sh("adb shell input keyevent 4")
     time.sleep(1)
     shot("01-login-filled")
-    tap("تسجيل الدخول", settle=0, exact=True)
+    tap("تسجيل الدخول", settle=0, exact=True, last=True)
     # the header renders as soon as home mounts, before the calls come back
     if not find("أهلاً", timeout=40):
         print("home never mounted", flush=True)

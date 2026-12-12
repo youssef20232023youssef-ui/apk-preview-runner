@@ -49,21 +49,25 @@ def shot(name):
     print("shot", name, flush=True)
 
 
-def find(needle, exact=False, timeout=30):
+def find(needle, exact=False, timeout=30, last=False):
     end = time.time() + timeout
     while time.time() < end:
+        hits = []
         for n in nodes(dump()):
             for v in (n["text"], n["desc"]):
                 if not v:
                     continue
                 if (v == needle) if exact else (needle in v):
-                    return n
+                    hits.append(n)
+                    break
+        if hits:
+            return sorted(hits, key=lambda h: h["y"])[-1] if last else hits[0]
         time.sleep(1.5)
     return None
 
 
-def tap(needle, settle=5, timeout=30, exact=False):
-    n = find(needle, exact=exact, timeout=timeout)
+def tap(needle, settle=5, timeout=30, exact=False, last=False):
+    n = find(needle, exact=exact, timeout=timeout, last=last)
     if not n:
         print("missing:", needle, flush=True)
         return False
@@ -93,7 +97,7 @@ def main():
     time.sleep(1)
     shot("01-login-filled")
     for attempt in range(3):
-        tap("تسجيل الدخول", settle=0, exact=True)
+        tap("تسجيل الدخول", settle=0, exact=True, last=True)
         time.sleep(8)
         if find("آخر إشعار", timeout=2) or find("بيانات الطفل", timeout=2):
             break
