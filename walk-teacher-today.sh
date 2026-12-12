@@ -62,7 +62,15 @@ PY
 BTN=$(python3 /tmp/btn.py | head -1)
 echo "TAP_SIGNIN=${BTN:-none}"
 [ -n "$BTN" ] && set -- $BTN && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
-sleep 10
+# teacher.today can take a few seconds on a cold Apps Script start, so wait for the day itself.
+for wait in 1 2 3 4 5 6; do
+  sleep 5
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  if grep -q "الشهر" /tmp/ui.xml 2>/dev/null; then echo "DAY_LANDED wait=$wait"; break; fi
+  if grep -q "مفيش اتصال\|مقدرناش\|الجلسة" /tmp/ui.xml 2>/dev/null; then echo "DAY_FAILED wait=$wait"; break; fi
+  echo "still loading wait=$wait"
+done
 adb exec-out screencap -p > shots/02-home-real.png || true
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
