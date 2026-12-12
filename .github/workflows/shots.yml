@@ -6,6 +6,10 @@ on:
         description: Photograph the activation screen (1 or 0)
         required: false
         default: '0'
+      activity:
+        description: Activity to launch, e.g. .compose.ComposeActivity
+        required: false
+        default: .MainActivity
       verify_email:
         description: Unverified account used for the activation screenshot
         required: false
@@ -44,6 +48,7 @@ jobs:
         env:
           NEMO_ACTIVATION_SHOT: ${{ inputs.activation_shot }}
           NEMO_VERIFY_EMAIL: ${{ inputs.verify_email }}
+          NEMO_ACTIVITY: ${{ inputs.activity }}
           PACKAGE: ${{ inputs.package }}
           TABS: ${{ inputs.tabs }}
         uses: reactivecircus/android-emulator-runner@v2
