@@ -95,14 +95,31 @@ for wait in 1 2 3 4 5 6; do
 done
 tap_text "المدفوعات"; sleep 9
 adb exec-out screencap -p > shots/01-queue.png || true
-echo "--- find $TARGET"
-for scroll in 1 2 3 4; do
+echo "--- find $TARGET and reach its action"
+# Finding the id is not the same as reaching its buttons: on a long queue the card can be on
+# screen while its رفض is below the fold. Keep scrolling until the action under that id exists.
+found=""
+for scroll in 1 2 3 4 5 6 7 8; do
   dump
-  grep -q "$TARGET" /tmp/ui.xml && { echo "FOUND $TARGET scroll=$scroll"; break; }
-  adb shell input swipe 540 1700 540 900 300 </dev/null >/dev/null 2>&1; sleep 2
+  if grep -q "$TARGET" /tmp/ui.xml; then
+    coords=$(python3 find_after.py "$TARGET" "رفض" | head -1)
+    if [ -n "$coords" ]; then
+      found="$coords"
+      echo "REACHED $TARGET action at $coords scroll=$scroll"
+      break
+    fi
+    echo "ID_VISIBLE_ACTION_BELOW scroll=$scroll"
+  fi
+  adb shell input swipe 540 1700 540 1000 300 </dev/null >/dev/null 2>&1
+  sleep 2
 done
 adb exec-out screencap -p > shots/02-target-card.png || true
-tap_under "$TARGET" "رفض"
+if [ -n "$found" ]; then
+  set -- $found
+  adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
+else
+  echo "TARGET_ACTION_UNREACHABLE"
+fi
 sleep 5
 adb exec-out screencap -p > shots/03-reject-no-reason.png || true
 texts
