@@ -124,6 +124,25 @@ def back_home():
     time.sleep(3)
 
 
+def send_one_request():
+    """Fills the request form and sends it, so the flow is exercised, not just displayed."""
+    tap_text("استئذان مبكر", settle=2, timeout=10)
+    fields = [n for n in nodes(dump()) if "EditText" in n["cls"]]
+    if not fields:
+        print("no details field", flush=True)
+        return
+    tap(fields[-1])
+    time.sleep(1.5)
+    sh("adb shell input text 'automated-check-1212'")
+    time.sleep(1)
+    shot("10a-request-filled")
+    if tap_text("ابعت الطلب", settle=20, timeout=20):
+        shot("10b-request-sent")
+        sh("adb shell input swipe 540 1500 540 600 400")
+        time.sleep(3)
+        shot("10c-requests-list")
+
+
 def main():
     os.makedirs(SHOTS, exist_ok=True)
     if not wait_for("تسجيل الدخول", timeout=45):
@@ -174,6 +193,8 @@ def main():
     for label, name in (("المدفوعات", "09-payments"), ("الطلبات", "10-requests"), ("الحساب", "11-account")):
         if tap_text(label, settle=22):
             shot(name)
+            if label == "الطلبات":
+                send_one_request()
             if label == "الحساب":
                 if tap_text("إضافة طفل", settle=10):
                     shot("12-add-child")
