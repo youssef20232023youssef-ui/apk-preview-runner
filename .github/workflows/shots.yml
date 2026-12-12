@@ -14,6 +14,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch the APK
         run: curl -fL -o app.apk "${{ inputs.apk_url }}" && ls -l app.apk
+      - name: Make the hardware accelerator usable
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
       - name: Boot an emulator and walk the app
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -22,6 +28,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          disable-linux-hw-accel: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: bash ./walk.sh
       - name: Upload screenshots
