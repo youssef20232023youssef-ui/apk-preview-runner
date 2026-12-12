@@ -154,8 +154,12 @@ landed=""
 # when three attempts have each failed with the app not resumed.
 for attempt in 1 2 3; do
   tap_text "Wait" >/dev/null 2>&1 || true
-  adb shell am start -W -n "$P/com.nemo.kids.owner.OwnerLoginActivity" </dev/null >/dev/null 2>&1 || true
+  # Print what the launch said and check the process is alive before looking for a field: an
+  # app that never started and an app that started without tags look identical in a dump.
+  echo "LAUNCH attempt=$attempt: $(adb shell am start -W -n "$P/com.nemo.kids.owner.OwnerLoginActivity" </dev/null 2>&1 | tr '\n' ' ')"
   sleep 12
+  echo "PIDOF attempt=$attempt = $(adb shell pidof "$P" </dev/null 2>/dev/null)"
+  echo "RESUMED attempt=$attempt = $(adb shell dumpsys activity activities </dev/null 2>/dev/null | grep -m1 -E 'topResumedActivity')"
   if [ -n "$(byid field-user)" ] && [ -n "$(byid field-code)" ]; then landed="attempt=$attempt"; break; fi
   echo "SIGNIN_NOT_ON_SCREEN attempt=$attempt"
   tap_text "Wait" >/dev/null 2>&1 || true
