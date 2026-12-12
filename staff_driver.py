@@ -151,7 +151,7 @@ def main():
     # then take the "later" path so the rest of the app can still be walked.
     later = None
     for n in nodes(dump()):
-        if n["text"] in ("بعدين", "Later"):
+        if n["text"] in ("بعدين", "Later", "تمام"):
             later = n
             break
     if later:
