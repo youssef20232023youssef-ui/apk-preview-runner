@@ -107,6 +107,14 @@ def main():
         shot("03-no-child-row")
         return
     shot("03-child-card")
+    # One frame answers whether the last element clears the floating bar: scroll to the end.
+    for _ in range(4):
+        sh("adb shell input swipe 540 1700 540 800 350")
+        time.sleep(2)
+    shot("03b-child-card-end")
+    for _ in range(4):
+        sh("adb shell input swipe 540 800 540 1700 350")
+        time.sleep(2)
     if not scroll_tap("الاشتراك والمدفوعات", settle=15):
         shot("04-no-subscription-row")
         print("texts:", [n["text"] for n in nodes(dump())][:40], flush=True)
