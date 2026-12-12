@@ -94,6 +94,17 @@ def dismiss_anr():
         tap(n)
 
 
+def find_last(text, timeout=20):
+    """The title and the button can share a label; the button is the one further down."""
+    end = time.time() + timeout
+    while time.time() < end:
+        hits = [n for n in nodes(dump()) if n["text"] == text]
+        if hits:
+            return max(hits, key=lambda n: n["y"])
+        time.sleep(1.5)
+    return None
+
+
 def open_parent():
     """From the parents list: search for the account and open its file."""
     n = find("أولياء", exact=True, timeout=30)
@@ -178,7 +189,7 @@ def main():
         shot("06-parent-missing-after-ban")
         return
     shot("06-parent-banned")
-    n = find("فك الحظر", exact=True, timeout=10)
+    n = find_last("فك الحظر")
     if not n:
         print("no unban button", flush=True)
         return
@@ -186,7 +197,7 @@ def main():
     time.sleep(2)
     type_field(0, REASON)
     shot("07-unban-form")
-    b = find("فك الحظر", exact=True, timeout=10)
+    b = find_last("فك الحظر")
     if b:
         tap(b)
     if not step_up():
