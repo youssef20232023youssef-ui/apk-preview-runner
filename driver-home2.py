@@ -92,7 +92,14 @@ def main():
     sh("adb shell input keyevent 4")
     time.sleep(1)
     shot("01-login-filled")
-    tap("تسجيل الدخول", settle=0, exact=True)
+    for attempt in range(3):
+        tap("تسجيل الدخول", settle=0, exact=True)
+        time.sleep(8)
+        if find("آخر إشعار", timeout=2) or find("بيانات الطفل", timeout=2):
+            break
+        if find("تسجيل الدخول", timeout=2, exact=True) is None:
+            break  # button gone: the call is running
+        print("sign-in did not advance, retrying", flush=True)
     for i in range(1, 5):
         time.sleep(1)
         shot("02-load-%02d" % i)
