@@ -137,13 +137,22 @@ def main():
         shot("05-no-proof-button")
     fields = [n for n in nodes(dump()) if "EditText" in n["cls"]]
     print("fields:", len(fields), flush=True)
-    # the amount is prefilled from the server's remaining due, so only the two other fields are typed
-    for idx, value in ((1, "01000000000"), (2, "SAMPLE-0001")):
-        if idx < len(fields):
-            sh("adb shell input tap %d %d" % (fields[idx]["x"], fields[idx]["y"]))
-            time.sleep(1)
-            sh("adb shell input text '%s'" % value)
-            time.sleep(1)
+    # Fill by what each field currently holds, not by position: the amount is prefilled from the
+    # server, and a tap on the wrong index silently leaves a required field empty.
+    def fill_empty(value, skip_prefix=""):
+        for f in [n for n in nodes(dump()) if "EditText" in n["cls"]]:
+            current = (f["text"] or "").strip()
+            if current == "":
+                sh("adb shell input tap %d %d" % (f["x"], f["y"]))
+                time.sleep(1)
+                sh("adb shell input text '%s'" % value)
+                time.sleep(1)
+                return True
+        return False
+
+    fill_empty("01000000000")
+    fill_empty("SAMPLE-0001")
+    print("values:", [(n["text"] or "") for n in nodes(dump()) if "EditText" in n["cls"]], flush=True)
     # No BACK here: with no keyboard up it leaves the form, which is how an earlier run ended
     # back on the payments screen with nothing submitted.
     time.sleep(2)
