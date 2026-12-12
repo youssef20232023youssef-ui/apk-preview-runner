@@ -4,10 +4,10 @@ set -uxo pipefail
 mkdir -p shots
 adb install -r app.apk || adb install app.apk
 adb shell am start -W -n com.nemo.kids.connect/${NEMO_ACTIVITY:-.compose.ComposeActivity}
-sleep 12
-# clear any system dialog (the emulator launcher sometimes ANRs) before the shot
-adb shell input keyevent 4 || true
-sleep 2
+sleep 3
+# the emulator launcher sometimes throws an ANR dialog over the app; suppress it, never press back
+adb shell settings put global hide_error_dialogs 1 || true
+sleep 10
 adb exec-out screencap -p > shots/01-compose-login.png
 # the keyboard-free second shot after a tap on the first field, to prove the field draws and focuses
 python3 - <<'PY' || true
