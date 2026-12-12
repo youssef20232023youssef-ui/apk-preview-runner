@@ -14,7 +14,11 @@
 # frame can be read against what was actually typed.
 set -uo pipefail
 mkdir -p shots
-P=com.nemo.kids.owner.debug
+# The package comes from the workflow, never from this file. Hardcoding the debug package here
+# is what made four release-APK runs report "the app never came to the front": the driver was
+# launching com.nemo.kids.owner.debug while the release APK installed com.nemo.kids.owner, and
+# am start answered "Activity class does not exist" into a log nobody read.
+P="${PACKAGE:-com.nemo.kids.owner}"
 
 adb install -r app.apk </dev/null || adb install app.apk </dev/null
 adb shell pm clear "$P" </dev/null >/dev/null 2>&1 || true
