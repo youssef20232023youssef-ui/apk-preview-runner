@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
 # Reject one named payment and photograph the whole chain. Only PAY_AP2VTEZNGB is decided.
 set -uo pipefail
+# Preflight: wait for the device to finish booting, and clear any dialog the launcher left
+# over the screen before the first screenshot. A frame of "Pixel Launcher isn't responding" is
+# worse than no frame.
+adb wait-for-device </dev/null >/dev/null 2>&1 || true
+for i in $(seq 1 30); do
+  boot=$(adb shell getprop sys.boot_completed </dev/null 2>/dev/null | tr -d '\r')
+  [ "$boot" = "1" ] && break
+  sleep 2
+done
+sleep 3
+adb shell am force-stop com.google.android.apps.nexuslauncher </dev/null >/dev/null 2>&1 || true
 mkdir -p shots
 P=com.nemo.kids.admin.debug
 TARGET=PAY_AP2VTEZNGB
