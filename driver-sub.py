@@ -120,7 +120,8 @@ def main():
     if not find("أهلاً", timeout=90):
         shot("01-never-loaded")
         return
-    if not tap("أطفالي", settle=12, timeout=20):
+    shot("01-home")
+    if not tap("أطفالي", settle=12, timeout=20, last=True):
         shot("02-no-children-tab")
         return
     shot("02-children")
