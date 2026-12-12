@@ -92,7 +92,9 @@ tap_text "تأكيد الرفض"; sleep 7
 adb exec-out screencap -p > shots/04-after-reject.png || true
 texts
 echo "--- parents tab"
-tap_text "أولياء الأمور"; sleep 9
+tap_text "إلغاء" >/dev/null 2>&1 || true
+sleep 2
+tap_text "أولياء الأمور"; sleep 10
 adb exec-out screencap -p > shots/05-parents.png || true
 texts
 ls -l shots
