@@ -120,14 +120,28 @@ def main():
     time.sleep(12)
     shot("03-home-error")
     net(False)
-    time.sleep(4)
-    if tap("جرّب", settle=10, timeout=15):
+    time.sleep(6)
+    for attempt in range(3):
+        r = sh("adb shell ping -c1 -W2 8.8.8.8")
+        out = (r.stdout or "") + (r.stderr or "")
+        if "1 received" in out or "1 packets received" in out:
+            print("network is back", flush=True)
+            break
+        print("still offline, toggling again", flush=True)
+        sh("adb shell cmd connectivity airplane-mode disable")
+        sh("adb shell svc wifi enable")
+        sh("adb shell svc data enable")
         time.sleep(8)
-        shot("04-home-recovered")
-    else:
-        pull()
-        time.sleep(12)
-        shot("04-home-after-pull")
+    time.sleep(6)
+    shot("04-network-back")
+    pull()
+    time.sleep(4)
+    shot("05-pulling-online")
+    time.sleep(14)
+    shot("06-home-recovered")
+    if tap("جرّب", settle=10, timeout=8):
+        time.sleep(8)
+        shot("07-after-retry-tap")
 
 
 if __name__ == "__main__":
