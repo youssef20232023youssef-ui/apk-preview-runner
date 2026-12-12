@@ -81,10 +81,16 @@ def main():
     airplane(True)
     try:
         sh("adb shell am force-stop com.nemo.kids.connect")
-        sh("adb shell am start -W -n com.nemo.kids.connect/com.nemo.kids.connect.compose.ComposeActivity")
+        start = sh("adb shell am start -W -n com.nemo.kids.connect/com.nemo.kids.connect.compose.ComposeActivity")
+        print("am start:", (start.stdout or "") + (start.stderr or ""), flush=True)
         if not find(MESSAGE, timeout=90):
             shot("01-no-failure-banner-offline")
             logs("offline, no banner")
+            crash = sh("adb logcat -d -b crash | tail -40").stdout or ""
+            print("---- crash buffer ----", flush=True)
+            print(crash[-2000:], flush=True)
+            focus = sh("adb shell dumpsys window | grep -m2 -E 'mCurrentFocus|mFocusedApp'").stdout or ""
+            print("focus:", focus, flush=True)
             return
         shot("01-offline-failure-banner")
         sh("adb logcat -c")
