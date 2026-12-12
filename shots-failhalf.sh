@@ -9,6 +9,11 @@ adb shell settings put global hide_error_dialogs 1 || true
 PKG=$(adb shell pm list packages | grep -i nemo | head -1 | cut -d: -f2 | tr -d '\r')
 echo "package: $PKG"
 export PACKAGE="$PKG"
+if ! python3 guard.py "جرّب تاني" 60; then
+  echo "HARNESS FAILURE: dropping this run's frames"
+  rm -f shots/*.png
+  exit 2
+fi
 python3 driver-failhalf.py || echo "driver reported a problem"
 adb exec-out screencap -p > shots/99-last.png || true
 adb shell cmd connectivity airplane-mode disable || true
