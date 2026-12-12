@@ -104,9 +104,11 @@ def main():
     shot("01-forced-error-banner")
     sh("adb logcat -c")
     ns = nodes(dump())
-    retry = next((n for n in ns if "جرّب" in n["text"]), None)
+    # the banner message itself contains the words "جرّب تاني", so match the label exactly
+    retry = next((n for n in reversed(ns) if n["text"].strip() == "جرّب تاني"), None)
     box = next((n for n in ns if n["clickable"] == "true"
                 and retry and n["x1"] <= retry["x"] <= n["x2"] and n["y1"] <= retry["y"] <= n["y2"]), None)
+    print("retry label at", retry["x"], retry["y"], "text", repr(retry["text"]), flush=True)
     target = box or retry
     if not target:
         shot("02-no-retry-node")
