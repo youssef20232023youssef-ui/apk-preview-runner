@@ -25,7 +25,17 @@ adb shell pm clear "$P" </dev/null >/dev/null 2>&1 || true
 adb shell cmd uimode night no >/dev/null 2>&1 || true
 adb logcat -c </dev/null >/dev/null 2>&1 || true
 
-dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
+# A dump that fails used to leave the previous file in place, so the driver read the launcher's
+# tree while the app was on screen and reported every field missing. The file is now removed
+# first and a failure is printed with what uiautomator said, so the next run can tell a dead app
+# from a failed dump.
+dump() {
+  adb shell rm -f /sdcard/ui.xml </dev/null >/dev/null 2>&1
+  local out=$(adb shell uiautomator dump /sdcard/ui.xml </dev/null 2>&1 | tr '\n' ' ')
+  rm -f /tmp/ui.xml
+  adb pull /sdcard/ui.xml /tmp/ui.xml </dev/null >/dev/null 2>&1
+  if [ ! -s /tmp/ui.xml ]; then echo "DUMP_FAILED: ${out:-no output}"; fi
+}
 
 cat > /tmp/byid.py <<'PY'
 import re, sys
@@ -164,6 +174,7 @@ for attempt in 1 2 3; do
   sleep 12
   echo "PIDOF attempt=$attempt = $(adb shell pidof "$P" </dev/null 2>/dev/null)"
   echo "RESUMED attempt=$attempt = $(adb shell dumpsys activity activities </dev/null 2>/dev/null | grep -m1 -E 'topResumedActivity')"
+  adb exec-out screencap -p > "shots/00-launched-$attempt.png"
   if [ -n "$(byid field-user)" ] && [ -n "$(byid field-code)" ]; then landed="attempt=$attempt"; break; fi
   echo "SIGNIN_NOT_ON_SCREEN attempt=$attempt"
   tap_text "Wait" >/dev/null 2>&1 || true
