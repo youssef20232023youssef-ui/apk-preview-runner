@@ -119,10 +119,12 @@ def main():
     if not find("أهلاً", timeout=90):
         shot("01-never-loaded")
         return
-    # The tab is the last node carrying that word on the screen; the first can be a row.
-    if not tap("حسابي", settle=10, timeout=20, last=True):
-        shot("02-no-account-tab")
-        return
+    # The tab label sits inside the glass bar; the text node itself is not always the clickable
+    # area, so address the leftmost quarter of the bar at its own height.
+    size = sh("adb shell wm size").stdout.strip().split()[-1]
+    w, h = [int(v) for v in size.split("x")]
+    sh("adb shell input tap %d %d" % (w // 8, h - 260))
+    time.sleep(10)
     if not find("تسجيل الخروج", timeout=20) and not find("حساب ولي أمر", timeout=5):
         shot("02b-not-the-account-screen")
         print("texts:", [n["text"] for n in nodes(dump())][:25], flush=True)
