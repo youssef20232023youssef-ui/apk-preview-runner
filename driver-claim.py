@@ -129,6 +129,8 @@ def main():
     else:
         shot("07-no-submit-button")
     print("texts:", [n["text"] for n in nodes(dump())][:25], flush=True)
+    print("---- NemoPay ----", flush=True)
+    print((sh("adb logcat -d -s NemoPay").stdout or "(none)")[-1500:], flush=True)
 
 
 if __name__ == "__main__":
