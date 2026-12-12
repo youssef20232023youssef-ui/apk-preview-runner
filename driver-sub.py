@@ -88,6 +88,27 @@ def type_into(index, value):
     return True
 
 
+def scroll_find(needle, tries=5, exact=False):
+    """Find a node, scrolling the form up when it is below the fold."""
+    for _ in range(tries):
+        n = find(needle, timeout=3, exact=exact)
+        if n:
+            return n
+        sh("adb shell input swipe 540 1800 540 900 400")
+        time.sleep(2)
+    return None
+
+
+def scroll_tap(needle, settle=8, exact=False):
+    n = scroll_find(needle, exact=exact)
+    if not n:
+        print("missing after scroll:", needle, flush=True)
+        return False
+    sh("adb shell input tap %d %d" % (n["x"], n["y"]))
+    time.sleep(settle)
+    return True
+
+
 def main():
     """Open the children tab, then the child's subscription row, and photograph it."""
     os.makedirs(SHOTS, exist_ok=True)
