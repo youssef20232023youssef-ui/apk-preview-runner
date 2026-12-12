@@ -82,7 +82,7 @@ texts
 tap_prefix "رفض"; sleep 5
 adb exec-out screencap -p > shots/02-reject-required.png || true
 texts
-tap_text "المبلغ غلط"; sleep 3
+tap_text "المبلغ غلط"; sleep 2; tap_text "المبلغ غلط"; sleep 3
 adb exec-out screencap -p > shots/03-reason-chosen.png || true
 texts
 echo "--- stopping before confirm: the queue claim is left untouched"
