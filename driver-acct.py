@@ -119,8 +119,13 @@ def main():
     if not find("أهلاً", timeout=90):
         shot("01-never-loaded")
         return
-    if not tap("حسابي", settle=10, timeout=20):
+    # The tab is the last node carrying that word on the screen; the first can be a row.
+    if not tap("حسابي", settle=10, timeout=20, last=True):
         shot("02-no-account-tab")
+        return
+    if not find("تسجيل الخروج", timeout=20) and not find("حساب ولي أمر", timeout=5):
+        shot("02b-not-the-account-screen")
+        print("texts:", [n["text"] for n in nodes(dump())][:25], flush=True)
         return
     shot("02-account-top")
     for _ in range(3):
