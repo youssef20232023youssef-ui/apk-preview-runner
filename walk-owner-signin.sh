@@ -3,12 +3,15 @@
 #
 # No owner credential exists that an agent may use: owner.login wants the authenticator code and
 # only Youssef has the secret. So this driver fills the three fields with deliberately wrong
-# values, taps the one action, and photographs what the server answered. A sentence that only the
+# values, taps the one action, and photographs what the server answered. A sentence only the
 # server can produce ("the username, the password or the code is wrong") is proof that the three
 # fields reached owner.login and came back refused, not that the app refused its own form.
 #
-# Fields are addressed by testTag, which the form root exposes as resource-ids: no tap here
-# depends on where a field happens to sit or on whether it looks empty.
+# Fields are addressed by testTag, which the form root exposes as resource-ids, and the tap lands
+# on the text input inside that tagged box rather than on the tag's centre: the six-digit field is
+# a row of boxes whose centre is not always the input. Nothing here depends on a field's position
+# or on whether it looks empty, and the driver prints what each field holds after typing so the
+# frame can be read against what was actually typed.
 set -uo pipefail
 mkdir -p shots
 P=com.nemo.kids.owner.debug
@@ -23,19 +26,71 @@ dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sd
 cat > /tmp/byid.py <<'PY'
 import re, sys
 x = open('/tmp/ui.xml', encoding='utf-8').read()
-want = sys.argv[1]
-for n in re.findall(r'<node[^>]*/?>', x):
-    rid = re.search(r'resource-id="([^"]*)"', n)
-    if not rid or rid.group(1) != want:
-        continue
+nodes = re.findall(r'<node[^>]*/?>', x)
+def bounds(n):
     b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    return (int(b.group(1)), int(b.group(2)), int(b.group(3)), int(b.group(4))) if b else None
+want = sys.argv[1]
+tag = None
+for n in nodes:
+    rid = re.search(r'resource-id="([^"]*)"', n)
+    if rid and rid.group(1) == want:
+        tag = bounds(n)
+        break
+if tag is None:
+    sys.exit(0)
+x1, y1, x2, y2 = tag
+# The input inside the tagged box: an EditText whose centre falls inside the tag's bounds.
+for n in nodes:
+    cls = (re.search(r'class="([^"]*)"', n) or [None, ''])[1]
+    if 'EditText' not in cls:
+        continue
+    b = bounds(n)
     if not b:
         continue
-    print((int(b.group(1)) + int(b.group(3))) // 2, (int(b.group(2)) + int(b.group(4))) // 2)
-    break
+    cx, cy = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+    if x1 <= cx <= x2 and y1 <= cy <= y2:
+        print(cx, cy)
+        sys.exit(0)
+# No inner input found: the tag's own centre.
+print((x1 + x2) // 2, (y1 + y2) // 2)
+PY
+
+cat > /tmp/fieldtext.py <<'PY'
+import re, sys
+x = open('/tmp/ui.xml', encoding='utf-8').read()
+nodes = re.findall(r'<node[^>]*/?>', x)
+def bounds(n):
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    return (int(b.group(1)), int(b.group(2)), int(b.group(3)), int(b.group(4))) if b else None
+want = sys.argv[1]
+tag = None
+for n in nodes:
+    rid = re.search(r'resource-id="([^"]*)"', n)
+    if rid and rid.group(1) == want:
+        tag = bounds(n)
+        break
+if tag is None:
+    print("MISSING")
+    sys.exit(0)
+x1, y1, x2, y2 = tag
+for n in nodes:
+    cls = (re.search(r'class="([^"]*)"', n) or [None, ''])[1]
+    if 'EditText' not in cls:
+        continue
+    b = bounds(n)
+    if not b:
+        continue
+    cx, cy = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+    if x1 <= cx <= x2 and y1 <= cy <= y2:
+        t = re.search(r'text="([^"]*)"', n)
+        print(len(t.group(1)) if t else 0)
+        sys.exit(0)
+print("NO_INPUT")
 PY
 
 byid() { dump; python3 /tmp/byid.py "$1" | head -1; }
+filled() { dump; python3 /tmp/fieldtext.py "$1" | head -1; }
 tap_id() {
   local c=$(byid "$1")
   echo "TAP_ID=$1 -> ${c:-none}"
@@ -47,6 +102,17 @@ tap_text() {
   local c=$(python3 find_text.py "$1" exact bottom | head -1)
   echo "TAP_TEXT=$1 -> ${c:-none}"
   [ -n "$c" ] && set -- $c && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
+  return 0
+}
+# Type into one field by tag and prove the value landed in that field before moving on.
+type_into() {
+  local tag="$1" value="$2"
+  tap_id "$tag"
+  sleep 1
+  adb shell input text "$value" </dev/null >/dev/null 2>&1
+  sleep 1
+  local got=$(filled "$tag")
+  echo "FIELD_$tag holds=$got expected=${#value}"
   return 0
 }
 
@@ -61,22 +127,18 @@ for attempt in 1 2 3; do
   sleep 3
 done
 echo "SIGNIN_ON_SCREEN ${landed:-no}"
-echo "FIELDS_FOUND user=$(byid field-user | wc -w) pass=$(byid field-pass | wc -w) code=$(byid field-code | wc -w)"
 adb exec-out screencap -p > shots/01-signin.png
 
-tap_id field-user; sleep 1
-adb shell input text "owner.e2e" </dev/null >/dev/null 2>&1; sleep 1
-tap_id field-pass; sleep 1
-adb shell input text "wrongpass1" </dev/null >/dev/null 2>&1; sleep 1
-tap_id field-code; sleep 1
-adb shell input text "000000" </dev/null >/dev/null 2>&1; sleep 2
-# The keyboard is up because a field was just typed into; BACK here only closes the keyboard.
+type_into field-user "owner.e2e"
+type_into field-pass "wrongpass1"
+type_into field-code "000000"
 adb shell input keyevent 4 </dev/null >/dev/null 2>&1
 sleep 2
 adb exec-out screencap -p > shots/02-signin-filled.png
+echo "BEFORE_TAP user=$(filled field-user) pass=$(filled field-pass) code=$(filled field-code)"
 
 tap_text "تسجيل الدخول"
-sleep 10
+sleep 12
 adb exec-out screencap -p > shots/03-signin-refused.png
 
 echo "=== LOGCAT"
