@@ -1,0 +1,58 @@
+name: staff-shots
+
+# Teacher, Admin and Owner only. Boots an emulator, installs one signed staff APK,
+# walks it with staff_driver.py and saves a screenshot of each screen it reaches.
+# Separate from the Connect path: this file never touches shots.yml, walk.sh or driver.py.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: APK to install (a release asset URL in this repo)
+        required: true
+      package:
+        description: Package name to launch
+        required: true
+      tabs:
+        description: Comma separated tab labels to visit after sign-in
+        required: false
+        default: ''
+      app:
+        description: Short name used in the artifact name
+        required: true
+        default: teacher
+
+jobs:
+  staff-shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the APK
+        run: curl -fL -o app.apk "${{ inputs.apk_url }}" && ls -l app.apk
+      - name: Make the hardware accelerator usable
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Boot an emulator and walk the app
+        env:
+          PACKAGE: ${{ inputs.package }}
+          TABS: ${{ inputs.tabs }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash ./walk-staff.sh
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staff-screens-${{ inputs.app }}
+          path: shots/
+          if-no-files-found: warn
