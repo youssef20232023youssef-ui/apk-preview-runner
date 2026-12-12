@@ -26,20 +26,7 @@ PY
 }
 tap_text() {
   dump
-  cat > /tmp/find.py <<'PY'
-import re, sys
-want = sys.argv[1]
-x = open('/tmp/ui.xml', encoding='utf-8').read()
-for n in re.findall(r'<node[^>]*/?>', x):
-    t = (re.search(r'text="([^"]*)"', n) or [None, ''])[1]
-    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    if not b: continue
-    if t.strip() == want:
-        x1, y1, x2, y2 = map(int, b.groups())
-        print((x1 + x2) // 2, (y1 + y2) // 2)
-        break
-PY
-  local coords=$(python3 /tmp/find.py "$1" | head -1)
+  local coords=$(python3 find_text.py "$1" | head -1)
   echo "TAP_TEXT=$1 -> ${coords:-none}"
   [ -n "$coords" ] && set -- $coords && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
 }
@@ -89,9 +76,9 @@ adb exec-out screencap -p > shots/07-registrations-scroll.png || true
 adb shell input swipe 360 1200 360 500 300 </dev/null >/dev/null 2>&1; sleep 2
 adb exec-out screencap -p > shots/08-registrations-end.png || true
 adb shell input keyevent 4 </dev/null >/dev/null 2>&1; sleep 2
-tap_text "أولياء الأمور"; sleep 4; adb exec-out screencap -p > shots/03-parents.png || true
-tap_text "المدفوعات"; sleep 4; adb exec-out screencap -p > shots/04-money.png || true
-tap_text "الحساب"; sleep 4; adb exec-out screencap -p > shots/05-account.png || true
+tap_text "أولياء الأمور"; sleep 9; adb exec-out screencap -p > shots/03-parents.png || true
+tap_text "المدفوعات"; sleep 9; adb exec-out screencap -p > shots/04-money.png || true
+tap_text "الحساب"; sleep 6; adb exec-out screencap -p > shots/05-account.png || true
 dump
 python3 - <<'PY' 2>&1 | head -30
 import re
