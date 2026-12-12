@@ -131,6 +131,12 @@ adb exec-out screencap -p > shots/01-signin.png
 
 type_into field-user "owner.e2e"
 type_into field-pass "wrongpass1"
+# Hide the keyboard before aiming at the next field: with it up it covers the code field and a
+# tap computed from that frame lands on the keyboard, leaving focus where it was. This cost two
+# runs. BACK here closes the keyboard, because a field was just typed into.
+adb shell input keyevent 4 </dev/null >/dev/null 2>&1
+sleep 2
+dump
 type_into field-code "000000"
 adb shell input keyevent 4 </dev/null >/dev/null 2>&1
 sleep 2
