@@ -107,7 +107,7 @@ def main():
         shot("03-no-child-row")
         return
     shot("03-child-card")
-    if not scroll_tap("الاشتراك", settle=15):
+    if not scroll_tap("الاشتراك والمدفوعات", settle=15):
         shot("04-no-subscription-row")
         print("texts:", [n["text"] for n in nodes(dump())][:40], flush=True)
         return
