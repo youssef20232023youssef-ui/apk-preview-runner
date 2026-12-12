@@ -48,10 +48,12 @@ adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
 cat > /tmp/btn.py <<'PY'
 import re
 x = open('/tmp/ui.xml', encoding='utf-8').read()
+# The label sits on a child node of the button, so the text is what locates it; a tap at its
+# centre reaches the button whether or not that node is the clickable one.
 for n in re.findall(r'<node[^>]*/?>', x):
     t = (re.search(r'text="([^"]*)"', n) or [None, ''])[1]
     b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    if not b or 'clickable="true"' not in n: continue
+    if not b: continue
     if t.strip() == 'دخول':
         x1, y1, x2, y2 = map(int, b.groups())
         print((x1 + x2) // 2, (y1 + y2) // 2)
