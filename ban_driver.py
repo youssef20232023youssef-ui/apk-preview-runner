@@ -16,7 +16,7 @@ EMAIL = os.environ.get("NEMO_ADMIN_USER", "")
 PASSWORD = os.environ.get("NEMO_ADMIN_PASS", "")
 TARGET = os.environ.get("TARGET_EMAIL", "nemo.identity.hub+verify01@gmail.com")
 SEARCH = os.environ.get("TARGET_SEARCH", "verify01")
-REASON = "اختبار من الفريق، هيتشال حالا"
+REASON = "team test, lifted right away"
 
 
 def sh(cmd):
