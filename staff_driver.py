@@ -162,7 +162,7 @@ def main():
     print("after login:", texts(nodes(dump())), flush=True)
 
     for i, label in enumerate(TABS):
-        n = find(nodes(dump()), label, exact=False)
+        n = find(nodes(dump()), label, exact=True)
         if not n:
             print("missing tab", label, flush=True)
             continue
