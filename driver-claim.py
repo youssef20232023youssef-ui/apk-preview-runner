@@ -144,7 +144,8 @@ def main():
             time.sleep(1)
             sh("adb shell input text '%s'" % value)
             time.sleep(1)
-    sh("adb shell input keyevent 4")
+    # No BACK here: with no keyboard up it leaves the form, which is how an earlier run ended
+    # back on the payments screen with nothing submitted.
     time.sleep(2)
     shot("06-form-filled")
     if scroll_tap("ابعت تأكيد الدفع", settle=18):
