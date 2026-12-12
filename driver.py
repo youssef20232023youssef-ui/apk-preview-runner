@@ -106,7 +106,7 @@ def visit(label, name):
         print("missing tab", label, flush=True)
         return
     tap(n)
-    time.sleep(3.5)
+    time.sleep(22)
     shot(name)
 
 
@@ -125,7 +125,7 @@ def main():
     button = find(nodes(dump()), "تسجيل الدخول")
     if button:
         tap(button)
-    time.sleep(9)
+    time.sleep(22)
     shot("03-after-login")
 
     if wait_for("الرئيسية", timeout=30) is None:
@@ -146,7 +146,7 @@ def main():
             break
     if bell:
         tap(bell)
-        time.sleep(3.5)
+        time.sleep(20)
         shot("09-notifications")
 
 
