@@ -102,11 +102,28 @@ def texts(ns):
     return [n["text"] for n in ns if n["text"]]
 
 
+def dismiss_anr():
+    """An emulator can throw a 'isn't responding' dialog over the app; clear it and carry on."""
+    for _ in range(2):
+        ns = nodes(dump())
+        hit = None
+        for n in ns:
+            if n["text"] in ("Wait", "انتظر") or n["desc"] in ("Wait",):
+                hit = n
+                break
+        if not hit:
+            return
+        print("dismissing a not-responding dialog", flush=True)
+        tap(hit)
+        time.sleep(3)
+
+
 def main():
     os.makedirs(SHOTS, exist_ok=True)
     sh("adb shell am force-stop %s" % PACKAGE)
     sh("adb shell am start -W -n %s/.MainActivity" % PACKAGE)
     time.sleep(10)
+    dismiss_anr()
     shot("01-launch")
     print("visible:", texts(nodes(dump())), flush=True)
 
@@ -116,11 +133,15 @@ def main():
 
     type_into(0, EMAIL)
     type_into(1, PASSWORD)
-    sh("adb shell input keyevent 111")
-    time.sleep(1)
+    sh("adb shell input keyevent 4")  # put the keyboard away so the button is visible
+    time.sleep(2)
     shot("02-login-filled")
 
     button = find(nodes(dump()), BUTTON)
+    if not button:
+        sh("adb shell input swipe 540 1400 540 700 250")
+        time.sleep(2)
+        button = find(nodes(dump()), BUTTON)
     if button:
         tap(button)
     time.sleep(12)
