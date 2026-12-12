@@ -167,7 +167,13 @@ def main():
             print("missing tab", label, flush=True)
             continue
         tap(n)
-        time.sleep(4)
+        # Wait for the screen's own loading row to clear before photographing it.
+        end = time.time() + 25
+        while time.time() < end:
+            if not any("بنجيب" in t or "بندوّر" in t for t in texts(nodes(dump()))):
+                break
+            time.sleep(2)
+        time.sleep(3)
         shot("0%d-tab-%d" % (4 + i, i + 1))
         print("tab", label, "->", texts(nodes(dump()))[:12], flush=True)
 
