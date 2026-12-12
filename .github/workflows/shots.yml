@@ -6,6 +6,18 @@ on:
         description: APK to install
         required: false
         default: https://github.com/youssef20232023youssef-ui/apk-preview-runner/releases/latest/download/connect.apk
+      script:
+        description: Driver script in this repo
+        required: false
+        default: ./walk.sh
+      package:
+        description: Package name to launch
+        required: false
+        default: com.nemo.kids.connect
+      tabs:
+        description: Comma separated tab labels to visit after sign-in
+        required: false
+        default: ''
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -21,6 +33,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
       - name: Boot an emulator and walk the app
+        env:
+          PACKAGE: ${{ inputs.package }}
+          TABS: ${{ inputs.tabs }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -30,7 +45,7 @@ jobs:
           disable-animations: true
           disable-linux-hw-accel: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: bash ./walk.sh
+          script: bash ${{ inputs.script }}
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
