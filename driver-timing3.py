@@ -90,25 +90,41 @@ def type_into(index, value):
     return True
 
 
+def fill_login():
+    """Fill the two fields and prove they hold the values before pressing the button."""
+    for attempt in range(3):
+        if not find("تسجيل الدخول", timeout=60):
+            print("no login screen (attempt %d)" % attempt, flush=True)
+            time.sleep(5)
+            continue
+        type_into(0, EMAIL)
+        type_into(1, PASSWORD)
+        time.sleep(1)
+        texts = " ".join(n["text"] for n in nodes(dump()))
+        if EMAIL.split("@")[0] in texts:
+            sh("adb shell input keyevent 4")
+            time.sleep(1)
+            return tap("دخول", settle=0, exact=True, last=True)
+        print("fields did not hold the email (attempt %d)" % attempt, flush=True)
+        time.sleep(3)
+    return False
+
+
 def main():
     """Three cold starts, each measured: the launcher's own total time and the app's call log."""
     os.makedirs(SHOTS, exist_ok=True)
     for k in range(1, 4):
         print("==== cold start %d ====" % k, flush=True)
         sh("adb shell am force-stop %s" % PKG)
-        time.sleep(3)
+        time.sleep(4)
         sh("adb logcat -c")
         out = sh("adb shell am start -W -n %s/%s" % (PKG, ACTIVITY))
         print((out.stdout or "").strip(), flush=True)
-        time.sleep(3)
-        if find("تسجيل الدخول", timeout=30):
-            type_into(0, EMAIL)
-            type_into(1, PASSWORD)
-            sh("adb shell input keyevent 4")
-            time.sleep(1)
-            tap("دخول", settle=0, exact=True, last=True)
-        if not find("بيانات الطفل", timeout=120):
+        time.sleep(6)
+        fill_login()
+        if not find("بيانات الطفل", timeout=150):
             shot("0%d-home-never-loaded" % k)
+            print("home never loaded on cold start %d" % k, flush=True)
         else:
             shot("0%d-home-loaded" % k)
         print("---- NemoTiming %d ----" % k, flush=True)
