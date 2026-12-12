@@ -40,5 +40,5 @@ adb exec-out screencap -p > shots/02-midscroll.png || true
 adb shell input swipe 540 1700 540 700 300 </dev/null >/dev/null 2>&1
 sleep 2
 adb exec-out screencap -p > shots/03-bottom.png || true
-adb logcat -d -t 400 2>/dev/null | grep -i "NemoGlass" | tail -3 || true
+adb logcat -d -s NemoGlass:* 2>/dev/null | tail -5 || true
 ls -l shots
