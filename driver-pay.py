@@ -100,12 +100,14 @@ def main():
         shot("01-never-loaded")
         return
     shot("01-home")
-    if tap("المدفوعات", settle=8, timeout=15):
+    if tap("المدفوعات", settle=20, timeout=15):
         shot("02-after-payments-tap")
         # The tap can land on the home row or the tab; either must leave the home screen.
         if not find("المدفوعات", timeout=5) or find("أهلاً", timeout=2):
             print("still on home after the payments tap", flush=True)
             print("texts:", [n["text"] for n in nodes(dump())][:20], flush=True)
+        find("مفيش دفعات لسه", timeout=30)
+        shot("02b-payments-loaded")
         if tap("ادفع دلوقتي", settle=6, timeout=10):
             shot("03-pay-placeholder")
             sh("adb shell input keyevent 4")
