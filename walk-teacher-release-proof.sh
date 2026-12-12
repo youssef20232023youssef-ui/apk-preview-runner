@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# The release artifact on a clean device: uninstall anything installed, install this APK, open
-# it, sign in, and photograph each of the four screens.
+# The signed release on a clean device: uninstall, install, open, sign in, photograph four screens.
 set -uo pipefail
 mkdir -p shots
 P=com.nemo.kids.teacher
@@ -8,45 +7,59 @@ adb uninstall com.nemo.kids.teacher </dev/null >/dev/null 2>&1 || true
 adb uninstall com.nemo.kids.teacher.debug </dev/null >/dev/null 2>&1 || true
 adb install app.apk </dev/null || adb install -r app.apk </dev/null
 adb shell cmd uimode night no >/dev/null 2>&1 || true
-dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
-tap_text() {
-  dump
-  cat > /tmp/find.py <<'PY'
+
+cat > /tmp/ui.py <<'PY'
 import re, sys
-want = sys.argv[1]
+mode, arg = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else '')
 x = open('/tmp/ui.xml', encoding='utf-8').read()
-for n in re.findall(r'<node[^>]*/?>', x):
-    t = (re.search(r'text="([^"]*)"', n) or [None, ''])[1]
+nodes = re.findall(r'<node[^>]*/?>', x)
+def bounds(n):
     b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    if not b: continue
-    if t.strip() == want:
-        x1, y1, x2, y2 = map(int, b.groups())
-        print((x1 + x2) // 2, (y1 + y2) // 2)
-        break
+    if not b: return None
+    x1, y1, x2, y2 = map(int, b.groups())
+    return x1, y1, x2, y2
+def text(n):
+    return (re.search(r'text="([^"]*)"', n) or [None, ''])[1]
+if mode == 'tap':
+    for n in nodes:
+        b = bounds(n)
+        if b and text(n).strip() == arg:
+            print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2); break
+elif mode == 'fields':
+    out = []
+    for n in nodes:
+        b = bounds(n)
+        if not b: continue
+        cls = (re.search(r'class="([^"]*)"', n) or [None, ''])[1]
+        if 'EditText' in cls:
+            out.append(((b[1] + b[3]) // 2, (b[0] + b[2]) // 2))
+    out.sort()
+    for y, x in out: print(x, y)
+elif mode == 'anr':
+    for n in nodes:
+        b = bounds(n)
+        if b and text(n).strip() in ('Wait', 'انتظار', 'Close app', 'إغلاق التطبيق'):
+            print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2); break
+elif mode == 'texts':
+    for n in nodes:
+        t = text(n)
+        if t.strip(): print("TEXT:", t)
 PY
-  local coords=$(python3 /tmp/find.py "$1" | head -1)
-  echo "TAP_TEXT=$1 -> ${coords:-none}"
-  [ -n "$coords" ] && set -- $coords && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
-}
-adb shell am start -W -n "$P/com.nemo.kids.teacher.TeacherLoginActivity" </dev/null >/dev/null 2>&1 || true
-sleep 9
+
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
+
+for round in 1 2 3 4; do
+  dump
+  if grep -q "تسجيل الدخول" /tmp/ui.xml 2>/dev/null; then echo "SIGNIN_ON_SCREEN round=$round"; break; fi
+  ANR=$(python3 /tmp/ui.py anr | head -1)
+  echo "PRE round=$round ANR=${ANR:-none}"
+  [ -n "$ANR" ] && set -- $ANR && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
+  adb shell am start -W -n "$P/com.nemo.kids.teacher.TeacherLoginActivity" </dev/null >/dev/null 2>&1 || true
+  sleep 7
+done
+
 dump
-cat > /tmp/fields.py <<'PY'
-import re
-x = open('/tmp/ui.xml', encoding='utf-8').read()
-out = []
-for n in re.findall(r'<node[^>]*/?>', x):
-    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    if not b: continue
-    cls = (re.search(r'class="([^"]*)"', n) or [None, ''])[1]
-    if 'EditText' in cls:
-        y = (int(b.group(2)) + int(b.group(4))) // 2
-        x = (int(b.group(1)) + int(b.group(3))) // 2
-        out.append((y, x))
-out.sort()
-for y, x in out: print(x, y)
-PY
-python3 /tmp/fields.py > /tmp/plan.txt
+python3 /tmp/ui.py fields > /tmp/plan.txt
 mapfile -t PLAN < /tmp/plan.txt
 VALUES=("${NEMO_TEACHER_USER:-}" "${NEMO_TEACHER_PASS:-}")
 i=0
@@ -59,18 +72,20 @@ for line in "${PLAN[@]}"; do
   adb shell input keyevent 4 </dev/null >/dev/null 2>&1; sleep 1
   i=$((i+1))
 done
-tap_text "دخول"
+echo "FILLED=$i"
+SIGNIN=$(python3 /tmp/ui.py tap "دخول" | head -1)
+echo "TAP_SIGNIN=${SIGNIN:-none}"
+[ -n "$SIGNIN" ] && set -- $SIGNIN && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
 for wait in 1 2 3 4 5 6; do sleep 5; dump; grep -q "الشهر" /tmp/ui.xml 2>/dev/null && { echo "HOME_LANDED wait=$wait"; break; }; done
 adb exec-out screencap -p > shots/01-home.png || true
-tap_text "الأطفال"; sleep 7; adb exec-out screencap -p > shots/02-kids.png || true
-tap_text "الحضور"; sleep 8; adb exec-out screencap -p > shots/03-records.png || true
-tap_text "الحساب"; sleep 6; adb exec-out screencap -p > shots/04-account.png || true
+for tab in "الأطفال:02-kids" "الحضور:03-records" "الحساب:04-account"; do
+  label="${tab%%:*}"; out="${tab##*:}"
+  COORDS=$(python3 /tmp/ui.py tap "$label" | head -1)
+  echo "TAP=$label -> ${COORDS:-none}"
+  [ -n "$COORDS" ] && set -- $COORDS && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
+  sleep 8
+  adb exec-out screencap -p > "shots/$out.png" || true
+done
 dump
-python3 - <<'PY' 2>&1 | head -24
-import re
-x = open('/tmp/ui.xml', encoding='utf-8').read()
-for n in re.findall(r'<node[^>]*/?>', x):
-    t = (re.search(r'text="([^"]*)"', n) or [None, ''])[1]
-    if t.strip(): print("TEXT:", t)
-PY
+python3 /tmp/ui.py texts | head -20
 ls -l shots
