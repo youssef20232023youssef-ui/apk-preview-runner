@@ -95,7 +95,8 @@ def main():
     sh("adb shell input keyevent 4")
     time.sleep(1)
     tap("دخول", settle=0, exact=True, last=True)
-    if not find("آخر إشعار", timeout=60):
+    # The debug build forces the home error once, so the page marker is the greeting, not a row.
+    if not find("أهلاً", timeout=90):
         shot("01-never-loaded")
         return
     shot("01-home")
