@@ -3,9 +3,13 @@ on:
   workflow_dispatch:
     inputs:
       activation_shot:
-        description: Register a fresh account to photograph the activation screen
+        description: Photograph the activation screen (1 or 0)
         required: false
         default: '0'
+      verify_email:
+        description: Unverified account used for the activation screenshot
+        required: false
+        default: ''
       apk_url:
         description: APK to install
         required: false
@@ -39,6 +43,7 @@ jobs:
       - name: Boot an emulator and walk the app
         env:
           NEMO_ACTIVATION_SHOT: ${{ inputs.activation_shot }}
+          NEMO_VERIFY_EMAIL: ${{ inputs.verify_email }}
           PACKAGE: ${{ inputs.package }}
           TABS: ${{ inputs.tabs }}
         uses: reactivecircus/android-emulator-runner@v2

@@ -155,8 +155,18 @@ def main():
         return
     shot("01-login")
 
-    # ---- activation screen, only when asked for, because it creates a real account
-    if os.environ.get("NEMO_ACTIVATION_SHOT") == "1":
+    # ---- activation screen: sign in with an account that was never activated
+    verify_email = os.environ.get("NEMO_VERIFY_EMAIL", "")
+    if os.environ.get("NEMO_ACTIVATION_SHOT") == "1" and verify_email:
+        type_into(0, verify_email)
+        type_into(1, os.environ.get("NEMO_VERIFY_PASSWORD", "NemoTest2026"))
+        shot("04a-unverified-login")
+        if tap_text("تسجيل الدخول", settle=18):
+            shot("04-activation")
+        relaunch()
+
+    # ---- the register form, photographed but not submitted
+    if False:
         if tap_text("إنشاء حساب جديد", settle=4):
             stamp = time.strftime("%H%M%S")
             type_into(0, "Test")
