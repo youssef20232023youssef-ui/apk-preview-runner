@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Mode 5 of the proof harness: a top bar with a way back and three rows that lead somewhere.
-# Shot at the emulator's full resolution, so the marks can be read pixel by pixel.
+# Shot at the emulator's full resolution. The launcher sometimes throws its own ANR dialog over
+# the app; this keeps relaunching until the app is actually the thing on screen.
 set -uo pipefail
 mkdir -p shots
 adb install -r app.apk </dev/null || adb install app.apk </dev/null
 adb shell cmd uimode night no >/dev/null 2>&1 || true
 
 cat > /tmp/anr.py <<'PY'
-import re, sys
+import re
 x = open('/tmp/ui.xml', encoding='utf-8').read()
 for n in re.findall(r'<node[^>]*/?>', x):
     txt = (re.search(r'text="([^"]*)"', n) or [None, ''])[1]
@@ -20,35 +21,29 @@ for n in re.findall(r'<node[^>]*/?>', x):
         break
 PY
 
-dismiss_anr() {
-  for round in 1 2 3; do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-    ANR=$(python3 /tmp/anr.py 2>/dev/null | head -1)
-    if [ -z "$ANR" ]; then echo "NO_ANR round=$round"; return 0; fi
-    echo "ANR_DIALOG=$ANR"
+FOUND=0
+for attempt in 1 2 3 4; do
+  adb shell am force-stop com.nemo.preview >/dev/null 2>&1 || true
+  adb shell am start -W -n com.nemo.preview/com.nemo.preview.PreviewActivity --ei mode 5 </dev/null 2>&1 | tail -3
+  sleep 8
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  if grep -q "ملف الطفل" /tmp/ui.xml 2>/dev/null; then
+    echo "APP_ON_SCREEN attempt=$attempt"
+    FOUND=1
+    break
+  fi
+  ANR=$(python3 /tmp/anr.py 2>/dev/null | head -1)
+  echo "ATTEMPT=$attempt NOT_ON_SCREEN ANR=${ANR:-none}"
+  if [ -n "$ANR" ]; then
     set -- $ANR
     adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
     sleep 4
-  done
-}
-
-launch() {
-  adb shell am force-stop com.nemo.preview.debug >/dev/null 2>&1 || true
-  adb shell am force-stop com.nemo.preview >/dev/null 2>&1 || true
-  adb shell am start -n com.nemo.preview.debug/com.nemo.preview.PreviewActivity --ei mode 5 </dev/null >/dev/null 2>&1 \
-    || adb shell am start -n com.nemo.preview/com.nemo.preview.PreviewActivity --ei mode 5 </dev/null >/dev/null 2>&1 || true
-}
-
-launch
-sleep 9
-dismiss_anr
-launch
-sleep 7
-dismiss_anr
+  fi
+done
 adb exec-out screencap -p > shots/01-chevrons.png || true
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+echo "FOUND=$FOUND"
+adb shell dumpsys activity activities 2>/dev/null | grep -i "topResumedActivity\|mResumedActivity" | head -2 || true
 python3 - <<'PY' 2>&1 | head -20
 import re
 x = open('/tmp/ui.xml', encoding='utf-8').read()
