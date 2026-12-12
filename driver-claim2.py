@@ -175,11 +175,21 @@ def main():
         shot("04-no-pay-button"); return
     shot("04-form-prefilled")
     # the proof still goes through the real upload path; only typing was skipped
-    if tap("اختار صورة", settle=14, timeout=15):
+    for _ in range(3):
+        if find("اختار صورة", timeout=2):
+            break
+        sh("adb shell input swipe 540 1700 540 900 400")
+        time.sleep(2)
+    if tap("اختار صورة", settle=14, timeout=10):
         shot("05-proof-uploaded")
     else:
         shot("05-no-proof-button")
-    if tap("ابعت تأكيد الدفع", settle=20, timeout=15):
+    for _ in range(3):
+        if find("ابعت تأكيد الدفع", timeout=2):
+            break
+        sh("adb shell input swipe 540 1700 540 900 400")
+        time.sleep(2)
+    if tap("ابعت تأكيد الدفع", settle=20, timeout=10):
         shot("06-after-submit")
     else:
         shot("06-no-submit-button")
