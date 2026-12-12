@@ -5,7 +5,7 @@
 set -uo pipefail
 mkdir -p shots
 P=com.nemo.kids.teacher.debug
-adb install -r app.apk || adb install app.apk
+adb install -r app.apk </dev/null || adb install app.apk </dev/null
 adb shell cmd uimode night no >/dev/null 2>&1 || true
 adb shell am force-stop "$P" >/dev/null 2>&1 || true
 adb shell am start -n "$P/com.nemo.kids.teacher.TeacherRegisterActivity" >/dev/null 2>&1 || true
@@ -44,18 +44,20 @@ done
 cat /tmp/plan.txt
 
 VALUES=("TestTeacher" "30" "check.route@example.com" "12345678" "12345678")
+mapfile -t PLAN < /tmp/plan.txt
 i=0
-while read -r cx cy; do
-  [ -z "${cx:-}" ] && continue
+for line in "${PLAN[@]}"; do
+  [ -z "$line" ] && continue
   [ "$i" -ge 5 ] && break
-  adb shell input tap "$cx" "$cy" >/dev/null 2>&1
+  set -- $line
+  adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
   sleep 1
-  adb shell input text "${VALUES[$i]}" >/dev/null 2>&1
+  adb shell input text "${VALUES[$i]}" </dev/null >/dev/null 2>&1
   sleep 1
-  adb shell input keyevent 4 >/dev/null 2>&1
+  adb shell input keyevent 4 </dev/null >/dev/null 2>&1
   sleep 1
   i=$((i+1))
-done < /tmp/plan.txt
+done
 echo "FILLED=$i"
 adb exec-out screencap -p > shots/02-register-filled.png || true
 
