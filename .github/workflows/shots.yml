@@ -1,0 +1,33 @@
+name: shots
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: APK to install
+        required: false
+        default: https://github.com/youssef20232023youssef-ui/apk-preview-runner/releases/latest/download/connect.apk
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the APK
+        run: curl -fL -o app.apk "${{ inputs.apk_url }}" && ls -l app.apk
+      - name: Boot an emulator and walk the app
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash ./walk.sh
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/
+          if-no-files-found: warn
