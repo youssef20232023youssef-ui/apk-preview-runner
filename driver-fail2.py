@@ -102,7 +102,7 @@ def main():
     sh("adb shell input keyevent 4")
     time.sleep(1)
     shot("01-login-filled")
-    tap("تسجيل الدخول", settle=0, exact=True, last=True)
+    tap("دخول", settle=0, exact=True, last=True)
     # the header renders as soon as home mounts, before the calls come back
     if not find("أهلاً", timeout=40):
         print("home never mounted", flush=True)

@@ -108,7 +108,7 @@ def main():
     type_into(1, PASSWORD)
     sh("adb shell input keyevent 4")
     time.sleep(1)
-    tap("تسجيل الدخول", settle=0, exact=True, last=True)
+    tap("دخول", settle=0, exact=True, last=True)
     if not (find("آخر إشعار", timeout=45) or find("بيانات الطفل", timeout=5)):
         print("home never loaded", flush=True)
         shot("01-home-timeout")

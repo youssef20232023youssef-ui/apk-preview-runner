@@ -97,11 +97,11 @@ def main():
     time.sleep(1)
     shot("01-login-filled")
     for attempt in range(3):
-        tap("تسجيل الدخول", settle=0, exact=True, last=True)
+        tap("دخول", settle=0, exact=True, last=True)
         time.sleep(8)
         if find("آخر إشعار", timeout=2) or find("بيانات الطفل", timeout=2):
             break
-        if find("تسجيل الدخول", timeout=2, exact=True) is None:
+        if find("دخول", timeout=2, exact=True) is None:
             break  # button gone: the call is running
         print("sign-in did not advance, retrying", flush=True)
     for i in range(1, 5):
