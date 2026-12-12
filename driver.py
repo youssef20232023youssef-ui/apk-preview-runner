@@ -138,7 +138,11 @@ def send_one_request():
     shot("10a-request-filled")
     if tap_text("ابعت الطلب", settle=20, timeout=20):
         shot("10b-request-sent")
-        sh("adb shell input swipe 540 1500 540 600 400")
+        sh("adb shell input keyevent 4")
+        time.sleep(2)
+        sh("adb shell input swipe 540 1500 540 500 500")
+        time.sleep(3)
+        sh("adb shell input swipe 540 1500 540 900 500")
         time.sleep(3)
         shot("10c-requests-list")
 
@@ -150,6 +154,21 @@ def main():
         print("login screen never appeared", flush=True)
         return
     shot("01-login")
+
+    # ---- activation screen, only when asked for, because it creates a real account
+    if os.environ.get("NEMO_ACTIVATION_SHOT") == "1":
+        if tap_text("إنشاء حساب جديد", settle=4):
+            stamp = time.strftime("%H%M%S")
+            type_into(0, "Test")
+            type_into(1, "Parent")
+            type_into(2, "nemo.identity.hub+act%s@gmail.com" % stamp)
+            type_into(3, "01000000099")
+            type_into(4, "NemoTest2026")
+            type_into(5, "NemoTest2026")
+            shot("02b-create-filled")
+            if tap_text("سجّل وكمل للتفعيل", settle=18):
+                shot("04-activation")
+        relaunch()
 
     # ---- the three screens that hang off the login screen
     if tap_text("إنشاء حساب جديد"):

@@ -2,6 +2,10 @@ name: shots
 on:
   workflow_dispatch:
     inputs:
+      activation_shot:
+        description: Register a fresh account to photograph the activation screen
+        required: false
+        default: '0'
       apk_url:
         description: APK to install
         required: false
@@ -34,6 +38,7 @@ jobs:
           ls -l /dev/kvm
       - name: Boot an emulator and walk the app
         env:
+          NEMO_ACTIVATION_SHOT: ${{ inputs.activation_shot }}
           PACKAGE: ${{ inputs.package }}
           TABS: ${{ inputs.tabs }}
         uses: reactivecircus/android-emulator-runner@v2
