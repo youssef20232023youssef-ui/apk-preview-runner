@@ -148,9 +148,14 @@ type_verified() {
 }
 
 landed=""
+# The first frame of a Compose screen takes about four seconds on this emulator, and the
+# launcher sometimes throws its own "isn't responding" dialog over the app. Both are read, not
+# guessed: dismiss the dialog by its own button, then wait for the field, and only force-stop
+# when three attempts have each failed with the app not resumed.
 for attempt in 1 2 3; do
+  tap_text "Wait" >/dev/null 2>&1 || true
   adb shell am start -W -n "$P/com.nemo.kids.owner.OwnerLoginActivity" </dev/null >/dev/null 2>&1 || true
-  sleep 9
+  sleep 12
   if [ -n "$(byid field-user)" ] && [ -n "$(byid field-code)" ]; then landed="attempt=$attempt"; break; fi
   echo "SIGNIN_NOT_ON_SCREEN attempt=$attempt"
   tap_text "Wait" >/dev/null 2>&1 || true
