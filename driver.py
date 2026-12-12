@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Walks the Connect app on an emulator and saves a screenshot of every screen.
+"""Walks every screen of the Connect app on an emulator and screenshots each one.
 
-Signs in with the staging parent, then visits each tab. Nothing here touches the
-product source: it only taps what is on screen and reads the view tree.
+Nothing here touches the product source: it taps what is on screen and reads the view tree.
 """
 import os
 import re
@@ -10,6 +9,7 @@ import subprocess
 import time
 
 SHOTS = "shots"
+PKG = "com.nemo.kids.connect"
 EMAIL = os.environ.get("NEMO_EMAIL", "nemo.identity.hub+handoff01@gmail.com")
 PASSWORD = os.environ.get("NEMO_PASSWORD", "NemoTest2026")
 
@@ -74,6 +74,13 @@ def find(ns, text, exact=True):
     return None
 
 
+def find_desc(ns, desc):
+    for n in ns:
+        if n["desc"] == desc:
+            return n
+    return None
+
+
 def wait_for(text, timeout=30, exact=True):
     end = time.time() + timeout
     while time.time() < end:
@@ -84,12 +91,14 @@ def wait_for(text, timeout=30, exact=True):
     return None
 
 
-def edit_fields():
-    return [n for n in nodes(dump()) if "EditText" in n["cls"]]
+def relaunch():
+    sh("adb shell am force-stop " + PKG)
+    sh("adb shell am start -n %s/.MainActivity" % PKG)
+    time.sleep(7)
 
 
 def type_into(index, value):
-    fields = edit_fields()
+    fields = [n for n in nodes(dump()) if "EditText" in n["cls"]]
     if len(fields) <= index:
         print("no field at", index, flush=True)
         return False
@@ -100,14 +109,19 @@ def type_into(index, value):
     return True
 
 
-def visit(label, name):
-    n = wait_for(label, timeout=15)
+def tap_text(text, settle=6, timeout=25):
+    n = wait_for(text, timeout=timeout)
     if not n:
-        print("missing tab", label, flush=True)
-        return
+        print("missing:", text, flush=True)
+        return False
     tap(n)
-    time.sleep(22)
-    shot(name)
+    time.sleep(settle)
+    return True
+
+
+def back_home():
+    sh("adb shell input keyevent 4")
+    time.sleep(3)
 
 
 def main():
@@ -118,36 +132,56 @@ def main():
         return
     shot("01-login")
 
+    # ---- the three screens that hang off the login screen
+    if tap_text("إنشاء حساب جديد"):
+        shot("02-create-account")
+    relaunch()
+    if wait_for("تسجيل الدخول", timeout=30):
+        if tap_text("نسيت الباسورد؟"):
+            shot("03-forgot")
+    relaunch()
+    if wait_for("تسجيل الدخول", timeout=30):
+        type_into(0, EMAIL)
+        if tap_text("مستلمتش كود التفعيل؟", settle=9):
+            shot("04-activation")
+
+    # ---- sign in
+    relaunch()
+    if not wait_for("تسجيل الدخول", timeout=30):
+        print("login screen gone", flush=True)
+        return
     type_into(0, EMAIL)
     type_into(1, PASSWORD)
-    shot("02-login-filled")
-
-    button = find(nodes(dump()), "تسجيل الدخول")
-    if button:
-        tap(button)
-    time.sleep(22)
-    shot("03-after-login")
-
-    if wait_for("الرئيسية", timeout=30) is None:
-        shot("03b-not-signed-in")
-        print("did not reach home", flush=True)
+    shot("05-login-filled")
+    if not tap_text("تسجيل الدخول", settle=22):
         return
+    shot("06-home")
 
-    shot("04-home")
-    visit("المدفوعات", "05-payments")
-    visit("الطلبات", "06-requests")
-    visit("الحساب", "07-account")
-    visit("الرئيسية", "08-home-again")
+    # ---- child file
+    if tap_text("بيانات الطفل", settle=18):
+        shot("07-child")
+        back_home()
 
-    bell = None
-    for n in nodes(dump()):
-        if "🔔" in n["text"] or "🔔" in n["desc"]:
-            bell = n
-            break
+    # ---- notifications from the bell
+    bell = find_desc(nodes(dump()), "الإشعارات")
     if bell:
         tap(bell)
-        time.sleep(20)
-        shot("09-notifications")
+        time.sleep(16)
+        shot("08-notifications")
+        back_home()
+
+    # ---- the three tabs
+    for label, name in (("المدفوعات", "09-payments"), ("الطلبات", "10-requests"), ("الحساب", "11-account")):
+        if tap_text(label, settle=22):
+            shot(name)
+            if label == "الحساب":
+                if tap_text("إضافة طفل", settle=10):
+                    shot("12-add-child")
+                    back_home()
+
+    # ---- back to the start
+    if tap_text("الرئيسية", settle=20):
+        shot("13-home-final")
 
 
 if __name__ == "__main__":
