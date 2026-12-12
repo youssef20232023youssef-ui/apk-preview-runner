@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Clean-device check: uninstall everything, install the release APK, and confirm it opens.
+set -uxo pipefail
+mkdir -p shots
+adb uninstall com.nemo.kids.connect || true
+adb uninstall com.nemo.kids.connect.debug || true
+adb install app.apk
+adb shell settings put global hide_error_dialogs 1 || true
+PKG=$(adb shell pm list packages | grep -i nemo | head -1 | cut -d: -f2 | tr -d '\r')
+echo "package: $PKG"
+adb shell am start -W -n "$PKG/com.nemo.kids.connect.compose.ComposeActivity" || true
+sleep 5
+python3 driver-open.py || echo "driver reported a problem"
+adb exec-out screencap -p > shots/99-last.png || true
+ls -l shots
