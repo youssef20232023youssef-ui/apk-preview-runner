@@ -111,8 +111,13 @@ def main():
         print("texts:", [n["text"] for n in nodes(dump())][:25], flush=True)
         print("crash:", (sh("adb logcat -d -b crash | tail -30").stdout or "(empty)")[-1500:], flush=True)
         return
-    time.sleep(12)
-    shot("04-home")
+    time.sleep(6)
+    shot("04-home-loading")
+    if find("بيانات الطفل", timeout=90):
+        time.sleep(2)
+        shot("05-home-loaded")
+    else:
+        shot("05-home-still-loading")
     print("texts:", [n["text"] for n in nodes(dump())][:25], flush=True)
 
 
