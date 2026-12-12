@@ -176,7 +176,7 @@ def main():
     time.sleep(2)
     type_field(0, REASON)
     shot("04-ban-form")
-    b = find("حظر", exact=True, timeout=10)
+    b = find("أكّد الحظر", exact=True, timeout=10)
     if b:
         tap(b)
     if not step_up():
@@ -197,7 +197,7 @@ def main():
     time.sleep(2)
     type_field(0, REASON)
     shot("07-unban-form")
-    b = find_last("فك الحظر")
+    b = find_last("أكّد فك الحظر")
     if b:
         tap(b)
     if not step_up():

@@ -36,7 +36,7 @@ def main():
     time.sleep(2)
     bd.type_field(0, bd.REASON)
     bd.shot("03-unban-form")
-    b = bd.find_last("فك الحظر")
+    b = bd.find_last("أكّد فك الحظر")
     if b:
         bd.tap(b)
     time.sleep(3)
