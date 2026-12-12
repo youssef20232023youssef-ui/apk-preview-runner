@@ -84,6 +84,10 @@ done
 adb exec-out screencap -p > shots/02-home.png || true
 adb logcat -d 2>/dev/null | grep -iE "nemo|admin|ApiException|HTTP" | tail -25 || true
 tap_text "راجع التسجيلات"; sleep 7; adb exec-out screencap -p > shots/06-registrations.png || true
+adb shell input swipe 360 1200 360 500 300 </dev/null >/dev/null 2>&1; sleep 2
+adb exec-out screencap -p > shots/07-registrations-scroll.png || true
+adb shell input swipe 360 1200 360 500 300 </dev/null >/dev/null 2>&1; sleep 2
+adb exec-out screencap -p > shots/08-registrations-end.png || true
 adb shell input keyevent 4 </dev/null >/dev/null 2>&1; sleep 2
 tap_text "أولياء الأمور"; sleep 4; adb exec-out screencap -p > shots/03-parents.png || true
 tap_text "المدفوعات"; sleep 4; adb exec-out screencap -p > shots/04-money.png || true
