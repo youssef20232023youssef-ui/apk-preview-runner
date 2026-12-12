@@ -113,16 +113,17 @@ def main():
     else:
         print("home never loaded", flush=True)
         shot("03-loaded-timeout")
+    # the child file first, while the rows are still on screen
+    if tap("بيانات الطفل", settle=8, timeout=12):
+        shot("04-child")
+        sh("adb shell input keyevent 4")
+        time.sleep(5)
+        shot("05-back-home")
     for i in range(3):
         sh("adb shell input swipe 540 1900 540 500 350")
         time.sleep(2)
     time.sleep(1)
-    shot("04-bottom")
-    if tap("بيانات الطفل", settle=7, timeout=12):
-        shot("05-child")
-        sh("adb shell input keyevent 4")
-        time.sleep(5)
-        shot("06-back-home")
+    shot("06-bottom")
 
 
 if __name__ == "__main__":
