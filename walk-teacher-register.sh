@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Submits Teacher's register form to the live route and photographs the server's answer.
-# The password is digits only: the app's own rule accepts it, the server's rule refuses it,
-# so a real call goes out and a real answer comes back without creating an account.
+# The password is digits only: the app's rule accepts it, the server's refuses it, so a real
+# call goes out and a real answer comes back without creating an account.
 set -uo pipefail
 mkdir -p shots
 P=com.nemo.kids.teacher.debug
@@ -11,31 +11,45 @@ adb shell am force-stop "$P" >/dev/null 2>&1 || true
 adb shell am start -n "$P/com.nemo.kids.teacher.TeacherRegisterActivity" >/dev/null 2>&1 || true
 sleep 10
 adb exec-out screencap -p > shots/01-register-empty.png || true
-
-type_into() {
-  adb shell input tap "$1" "$2" >/dev/null 2>&1
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+python3 - <<'PY' > /tmp/plan.txt 2>&1
+import re
+x = open('/tmp/ui.xml', encoding='utf-8').read()
+fields = []
+for n in re.findall(r'<node[^>]*/?>', x):
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if not b: continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    cls = (re.search(r'class="([^"]*)"', n) or [None, ''])[1]
+    if 'EditText' in cls:
+        fields.append(((y1 + y2) // 2, (x1 + x2) // 2))
+fields.sort()
+for y, x in fields: print(x, y)
+PY
+cat /tmp/plan.txt
+VALUES=("TestTeacher" "30" "check.route@example.com" "12345678" "12345678")
+i=0
+while read -r cx cy; do
+  [ -z "${cx:-}" ] && continue
+  [ "$i" -ge 5 ] && break
+  adb shell input tap "$cx" "$cy" >/dev/null 2>&1
   sleep 1
-  adb shell input text "$3" >/dev/null 2>&1
+  adb shell input text "${VALUES[$i]}" >/dev/null 2>&1
   sleep 1
   adb shell input keyevent 4 >/dev/null 2>&1
   sleep 1
-}
-
-type_into 540 555  TestTeacher
-type_into 540 792  TestTeacher
-type_into 540 1108 30
-type_into 540 1593 check.route@example.com
-type_into 592 1909 12345678
-type_into 592 2146 12345678
+  i=$((i+1))
+done < /tmp/plan.txt
+echo "FILLED=$i"
 adb exec-out screencap -p > shots/02-register-filled.png || true
-
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
 python3 - <<'PY' > /tmp/btn.txt 2>&1
 import re
 x = open('/tmp/ui.xml', encoding='utf-8').read()
-fallback = None
 hit = None
+low = None
 for n in re.findall(r'<node[^>]*/?>', x):
     b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
     if not b: continue
@@ -43,12 +57,10 @@ for n in re.findall(r'<node[^>]*/?>', x):
     txt = (re.search(r'text="([^"]*)"', n) or [None, ''])[1]
     if 'clickable="true"' not in n: continue
     cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
-    if 'سجّل' in txt or 'سجل' in txt:
-        hit = (cx, cy)
-    if y1 > 2200 and fallback is None:
-        fallback = (cx, cy)
-pick = hit or fallback
-print(pick[0], pick[1]) if pick else print("")
+    if 'سجّل' in txt or 'سجل' in txt: hit = (cx, cy)
+    if y1 > 2000 and low is None: low = (cx, cy)
+pick = hit or low
+print(f"{pick[0]} {pick[1]}" if pick else "")
 PY
 cat /tmp/btn.txt
 BTN=$(head -1 /tmp/btn.txt)
@@ -72,5 +84,4 @@ for n in re.findall(r'<node[^>]*/?>', x):
     txt = (re.search(r'text="([^"]*)"', n) or [None, ''])[1]
     if txt.strip(): print("TEXT:", txt)
 PY
-adb logcat -d -t 400 2>/dev/null | grep -iE "nemo|AndroidRuntime|FATAL" | tail -15 || true
 ls -l shots
