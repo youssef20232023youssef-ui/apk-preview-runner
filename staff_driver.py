@@ -146,6 +146,19 @@ def main():
         tap(button)
     time.sleep(12)
     shot("03-after-login")
+    dismiss_anr()
+    # The first screen after sign-in can be the "choose your own password" offer. Photograph it,
+    # then take the "later" path so the rest of the app can still be walked.
+    later = None
+    for n in nodes(dump()):
+        if n["text"] in ("بعدين", "Later"):
+            later = n
+            break
+    if later:
+        shot("03b-password-prompt")
+        tap(later)
+        time.sleep(6)
+        shot("03c-after-later")
     print("after login:", texts(nodes(dump())), flush=True)
 
     for i, label in enumerate(TABS):
