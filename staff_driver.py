@@ -164,6 +164,11 @@ def main():
     for i, label in enumerate(TABS):
         n = find(nodes(dump()), label, exact=True)
         if not n:
+            # The row may be below the fold: scroll once and look again.
+            sh("adb shell input swipe 540 1400 540 700 300")
+            time.sleep(2)
+            n = find(nodes(dump()), label, exact=True)
+        if not n:
             print("missing tab", label, flush=True)
             continue
         tap(n)
