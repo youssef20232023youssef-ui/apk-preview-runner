@@ -12,8 +12,12 @@ import time
 
 SHOTS = "shots"
 PACKAGE = os.environ.get("PACKAGE", "com.nemo.kids.teacher")
-EMAIL = os.environ.get("NEMO_EMAIL", "nemo.identity.hub+handoff01@gmail.com")
-PASSWORD = os.environ.get("NEMO_PASSWORD", "NemoTest2026")
+# Credentials come from repository secrets, one pair per app, chosen by package name.
+_CREDS = {
+    "com.nemo.kids.teacher": (os.environ.get("NEMO_TEACHER_USER", ""), os.environ.get("NEMO_TEACHER_PASS", "")),
+    "com.nemo.kids.admin": (os.environ.get("NEMO_ADMIN_USER", ""), os.environ.get("NEMO_ADMIN_PASS", "")),
+}
+EMAIL, PASSWORD = _CREDS.get(PACKAGE, ("", ""))
 BUTTON = os.environ.get("SIGNIN_LABEL", "تسجيل الدخول")
 TABS = [t for t in os.environ.get("TABS", "").split(",") if t.strip()]
 
