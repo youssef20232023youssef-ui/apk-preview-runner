@@ -52,6 +52,11 @@ for attempt in 1 2 3 4; do
   mapfile -t PLAN < <(fields)
   if [ "${#PLAN[@]}" -ge 2 ]; then landed="attempt=$attempt"; break; fi
   echo "SIGNIN_NOT_ON_SCREEN attempt=$attempt"
+  # The launcher's own ANR dialog covers the app and BACK does not dismiss it. Tap its
+  # buttons by their own words before trying again, so the retry is not another photograph
+  # of the same dialog.
+  tap_text "Wait" >/dev/null 2>&1 || true
+  tap_text "Close app" >/dev/null 2>&1 || true
   adb shell input keyevent 4 </dev/null >/dev/null 2>&1
   adb shell am force-stop "$P" </dev/null >/dev/null 2>&1
   sleep 3
