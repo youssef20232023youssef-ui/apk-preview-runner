@@ -139,19 +139,28 @@ def main():
     print("fields:", len(fields), flush=True)
     # Fill by what each field currently holds, not by position: the amount is prefilled from the
     # server, and a tap on the wrong index silently leaves a required field empty.
-    def fill_empty(value, skip_prefix=""):
-        for f in [n for n in nodes(dump()) if "EditText" in n["cls"]]:
-            current = (f["text"] or "").strip()
-            if current == "":
-                sh("adb shell input tap %d %d" % (f["x"], f["y"]))
-                time.sleep(1)
-                sh("adb shell input text '%s'" % value)
-                time.sleep(1)
+    def fill_field(want, value):
+        """Type into the first empty field and verify it took, retrying a few times."""
+        for attempt in range(4):
+            fields_now = [n for n in nodes(dump()) if "EditText" in n["cls"]]
+            empty = [f for f in fields_now if not (f["text"] or "").strip()]
+            if not empty:
+                print("no empty field left for", want, flush=True)
+                return False
+            f = empty[0]
+            sh("adb shell input tap %d %d" % (f["x"], f["y"]))
+            time.sleep(1)
+            sh("adb shell input text '%s'" % value)
+            time.sleep(2)
+            after = [n for n in nodes(dump()) if "EditText" in n["cls"]]
+            if any(value in (n["text"] or "") for n in after):
+                print("filled", want, flush=True)
                 return True
+            print("retry", want, "attempt", attempt + 1, flush=True)
         return False
 
-    fill_empty("01000000000")
-    fill_empty("SAMPLE-0001")
+    fill_field("sender", "01000000000")
+    fill_field("reference", "SAMPLE-0001")
     print("values:", [(n["text"] or "") for n in nodes(dump()) if "EditText" in n["cls"]], flush=True)
     # No BACK here: with no keyboard up it leaves the form, which is how an earlier run ended
     # back on the payments screen with nothing submitted.
