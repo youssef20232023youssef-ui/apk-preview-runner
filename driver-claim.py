@@ -90,6 +90,28 @@ def type_into(index, value):
     return True
 
 
+
+def scroll_find(needle, tries=5, exact=False):
+    """Find a node, scrolling the form up when it is below the fold."""
+    for _ in range(tries):
+        n = find(needle, timeout=3, exact=exact)
+        if n:
+            return n
+        sh("adb shell input swipe 540 1800 540 900 400")
+        time.sleep(2)
+    return None
+
+
+def scroll_tap(needle, settle=8, exact=False):
+    n = scroll_find(needle, exact=exact)
+    if not n:
+        print("missing after scroll:", needle, flush=True)
+        return False
+    sh("adb shell input tap %d %d" % (n["x"], n["y"]))
+    time.sleep(settle)
+    return True
+
+
 def main():
     """Signs in, opens payments, fills the claim form, uploads the asset proof, submits."""
     os.makedirs(SHOTS, exist_ok=True)
@@ -109,7 +131,7 @@ def main():
     if not tap("ادفع دلوقتي", settle=8, timeout=15):
         shot("04-no-pay-button"); return
     shot("04-form")
-    if tap("اختار صورة", settle=12, timeout=15):
+    if scroll_tap("اختار صورة", settle=14):
         shot("05-proof-uploaded")
     else:
         shot("05-no-proof-button")
@@ -125,7 +147,7 @@ def main():
     sh("adb shell input keyevent 4")
     time.sleep(2)
     shot("06-form-filled")
-    if tap("ابعت تأكيد الدفع", settle=15, timeout=15):
+    if scroll_tap("ابعت تأكيد الدفع", settle=18):
         shot("07-after-submit")
     else:
         shot("07-no-submit-button")
