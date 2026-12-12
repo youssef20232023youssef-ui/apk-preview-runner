@@ -115,7 +115,8 @@ def main():
         shot("05-no-proof-button")
     fields = [n for n in nodes(dump()) if "EditText" in n["cls"]]
     print("fields:", len(fields), flush=True)
-    for idx, value in ((0, "2500"), (1, "01012345678"), (2, "SAMPLE-0001")):
+    # the amount is prefilled from the server's remaining due, so only the two other fields are typed
+    for idx, value in ((1, "01000000000"), (2, "SAMPLE-0001")):
         if idx < len(fields):
             sh("adb shell input tap %d %d" % (fields[idx]["x"], fields[idx]["y"]))
             time.sleep(1)
