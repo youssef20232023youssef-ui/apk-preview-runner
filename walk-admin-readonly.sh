@@ -65,3 +65,14 @@ for scroll in 1 2 3 4 5; do
   sleep 2
 done
 adb exec-out screencap -p > shots/queue.png || true
+echo "--- rejected filter"
+coords=$(python3 find_text.py "مرفوضة" exact top | head -1)
+[ -n "$coords" ] && set -- $coords && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
+sleep 9
+for scroll in 1 2 3; do
+  dump
+  texts | grep -E "TEXT: (PAY_|دفعة في الحالة|مفيش)"
+  adb shell input swipe 540 1500 540 900 250 </dev/null >/dev/null 2>&1
+  sleep 2
+done
+adb exec-out screencap -p > shots/rejected.png || true
