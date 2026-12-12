@@ -6,7 +6,7 @@ adb install -r app.apk || adb install app.apk
 adb shell settings put global hide_error_dialogs 1 || true
 PKG=$(adb shell pm list packages | grep -i nemo | head -1 | cut -d: -f2 | tr -d '\r')
 echo "package: $PKG"
-adb shell am start -W -n "$PKG/com.nemo.kids.connect.compose.ComposeActivity" \
+adb shell am start -W -n "$PKG/com.nemo.kids.connect.compose.ComposeActivity" --ez nemo.prefill true \
   || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 sleep 8
 adb exec-out screencap -p > shots/00-launch.png
