@@ -11,6 +11,8 @@ import subprocess
 import time
 
 SHOTS = "shots"
+PKG = os.environ.get("PACKAGE", "com.nemo.kids.connect")
+ACTIVITY = "com.nemo.kids.connect.compose.ComposeActivity"
 MESSAGE = "النت ضعيف أو مقطوع"
 
 
@@ -80,8 +82,8 @@ def main():
     os.makedirs(SHOTS, exist_ok=True)
     airplane(True)
     try:
-        sh("adb shell am force-stop com.nemo.kids.connect")
-        start = sh("adb shell am start -W -n com.nemo.kids.connect/com.nemo.kids.connect.compose.ComposeActivity")
+        sh("adb shell am force-stop %s" % PKG)
+        start = sh("adb shell am start -W -n %s/%s" % (PKG, ACTIVITY))
         print("am start:", (start.stdout or "") + (start.stderr or ""), flush=True)
         if not find(MESSAGE, timeout=90):
             shot("01-no-failure-banner-offline")
