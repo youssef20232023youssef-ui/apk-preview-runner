@@ -83,8 +83,9 @@ for line in "${PLAN[@]}"; do
   i=$((i+1))
 done
 echo "FILLED=$i"
-SIGNIN=$(python3 /tmp/ui.py tap "تسجيل الدخول" | head -1)
-[ -z "$SIGNIN" ] && SIGNIN=$(python3 /tmp/ui.py tap "دخول" | head -1)
+# The heading on this screen reads «تسجيل الدخول» and the button reads «دخول»; matching the
+# heading by substring tapped dead space under it for two runs. Take the button by its own word.
+SIGNIN=$(python3 /tmp/ui.py tap "دخول" | head -1)
 echo "TAP_SIGNIN=${SIGNIN:-none}"
 [ -n "$SIGNIN" ] && set -- $SIGNIN && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
 # After the tap the app can put a one-off notice («الباسورد بتاعك») over the home, and the
@@ -96,6 +97,7 @@ for wait in 1 2 3 4 5 6 7 8 9 10 11 12; do
   if grep -q "الحضور" /tmp/ui.xml 2>/dev/null && ! grep -q "تسجيل الدخول" /tmp/ui.xml 2>/dev/null && ! grep -q "الباسورد بتاعك" /tmp/ui.xml 2>/dev/null; then
     echo "HOME_LANDED wait=$wait"; break
   fi
+  if [ "$wait" = "6" ]; then adb shell input keyevent 66 </dev/null >/dev/null 2>&1; echo "PRESSED ENTER wait=$wait"; fi
   OK=$(python3 /tmp/ui.py tap "تمام" | head -1)
   if [ -n "$OK" ]; then
     echo "DISMISS wait=$wait TAP=$OK"
@@ -154,7 +156,7 @@ adb exec-out screencap -p > shots/08-checkin-result.png || true
 dump; python3 /tmp/ui.py texts | head -40
 
 echo "=== tabs"
-for tab in "الأطفال:09-kids" "الحضور:10-attendance" "الحساب:11-account"; do
+for tab in "الأطفال:09-kids" "سجلي:10-attendance" "الحساب:11-account"; do
   label="${tab%%:*}"; out="${tab##*:}"
   tap_by "$label"; sleep 10
   adb exec-out screencap -p > "shots/$out.png" || true
