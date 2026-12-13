@@ -141,7 +141,17 @@ if [ "${FAIL_PROOF:-0}" = "1" ]; then
   sleep 4
 fi
 adb logcat -c </dev/null >/dev/null 2>&1 || true
-tap_text "تأكيد الرفض"; sleep 6
+# Read the confirm off the screen in the state it is in now, immediately before the tap, so the
+# coordinate cannot be one the layout has already moved out from under.
+dump
+COORDS=$(python3 find_text.py "تأكيد الرفض" exact bottom | head -1)
+echo "CONFIRM_COORDS=${COORDS:-none}"
+[ -n "$COORDS" ] && set -- $COORDS && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
+sleep 2
+dump
+echo "AT_2S_TEXT:"; texts | head -20
+adb exec-out screencap -p > shots/04-2s.png || true
+sleep 4
 adb exec-out screencap -p > shots/04a-six-seconds.png || true
 sleep 8
 adb exec-out screencap -p > shots/04-after-reject.png || true
