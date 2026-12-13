@@ -140,10 +140,13 @@ if [ "${FAIL_PROOF:-0}" = "1" ]; then
   adb shell settings put global http_proxy 127.0.0.1:9 </dev/null >/dev/null 2>&1 || true
   sleep 4
 fi
+adb logcat -c </dev/null >/dev/null 2>&1 || true
 tap_text "تأكيد الرفض"; sleep 6
 adb exec-out screencap -p > shots/04a-six-seconds.png || true
 sleep 8
 adb exec-out screencap -p > shots/04-after-reject.png || true
+# What the app did, not what it drew: the lines around the request.
+adb logcat -d -v brief </dev/null 2>/dev/null | grep -iE "nemo|okhttp|http|Exception|FATAL|AndroidRuntime" | tail -80 || true
 texts
 if [ "${FAIL_PROOF:-0}" = "1" ]; then
   adb shell settings put global airplane_mode_on 0 </dev/null >/dev/null 2>&1 || true

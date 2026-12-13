@@ -13,7 +13,7 @@ P=com.nemo.kids.admin.debug
 TARGET="${TARGET_ID:-PAY_AP2VTEZNGB}"
 adb install -r app.apk </dev/null || adb install app.apk </dev/null
 adb shell pm clear "$P" </dev/null >/dev/null 2>&1 || true
-dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
+dump() { adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
 texts() {
   python3 - <<'PY2' 2>&1 | head -40
 import re
@@ -128,8 +128,13 @@ if ! assert_identity "$TARGET" "$SEEN"; then
 fi
 tap_text "المبلغ غلط"; sleep 3
 adb exec-out screencap -p > shots/03-reason-chosen.png || true
+# Hold the screen open between two wall-clock instants so a second admin can decide this same
+# row underneath it. Hardcoded so the two sides can meet without talking.
+HOLD_START_EPOCH=${HOLD_START_EPOCH:-1797123720}
+HOLD_END_EPOCH=${HOLD_END_EPOCH:-1797123960}
+while [ "$(date -u +%s)" -lt "$HOLD_START_EPOCH" ]; do sleep 3; done
 echo "HOLD_START $(date -u +%H:%M:%S)"
-sleep 150
+while [ "$(date -u +%s)" -lt "$HOLD_END_EPOCH" ]; do sleep 3; done
 echo "HOLD_END $(date -u +%H:%M:%S)"
 if [ "${FAIL_PROOF:-0}" = "1" ]; then
   # Cut the network after the reason is chosen, so the confirm has to fail. Nothing reaches the
@@ -143,8 +148,13 @@ if [ "${FAIL_PROOF:-0}" = "1" ]; then
   adb shell settings put global http_proxy 127.0.0.1:9 </dev/null >/dev/null 2>&1 || true
   sleep 4
 fi
-tap_text "تأكيد الرفض"; sleep 14
+adb logcat -c </dev/null >/dev/null 2>&1 || true
+tap_text "تأكيد الرفض"; sleep 6
+adb exec-out screencap -p > shots/04a-six-seconds.png || true
+sleep 8
 adb exec-out screencap -p > shots/04-after-reject.png || true
+# What the app did, not what it drew: the lines around the request.
+adb logcat -d -v brief </dev/null 2>/dev/null | grep -iE "nemo|okhttp|http|Exception|FATAL|AndroidRuntime" | tail -80 || true
 texts
 if [ "${FAIL_PROOF:-0}" = "1" ]; then
   adb shell settings put global airplane_mode_on 0 </dev/null >/dev/null 2>&1 || true
