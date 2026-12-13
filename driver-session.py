@@ -6,6 +6,8 @@ import subprocess
 import time
 
 SHOTS = "shots"
+ACTIVITY = "com.nemo.kids.connect.compose.ComposeActivity"
+PKG = (subprocess.run("adb shell pm list packages | grep -i nemo | head -1 | cut -d: -f2", shell=True, capture_output=True, text=True).stdout.strip() or "com.nemo.kids.connect.debug")
 EMAIL = os.environ.get("NEMO_EMAIL", "nemo.identity.hub+handoff01@gmail.com")
 PASSWORD = os.environ.get("NEMO_PASSWORD", "NemoTest2026")
 
@@ -101,9 +103,18 @@ def main():
         return
     find("الباقي", timeout=30)
     shot("01-signed-in")
+    pid_before = sh("adb shell pidof %s" % PKG).stdout.strip()
+    print("pid before resize:", pid_before, flush=True)
+    sh("adb logcat -c")
     sh("adb shell wm size 720x1280")
-    time.sleep(6)
+    time.sleep(8)
+    sh("adb shell am start -W -n %s/%s" % (PKG, ACTIVITY))
+    time.sleep(8)
     shot("02-after-resize")
+    pid_after = sh("adb shell pidof %s" % PKG).stdout.strip()
+    print("pid after resize:", pid_after, "same=" + str(pid_before == pid_after and pid_before != ""), flush=True)
+    print("logcat after resize:", flush=True)
+    print(sh("adb logcat -d -v brief | grep -iE 'nemo|ActivityManager|FATAL|AndroidRuntime' | tail -40").stdout, flush=True)
     still = find("أهلاً", timeout=25)
     print("still signed in after resize:", bool(still), flush=True)
     if not still:
