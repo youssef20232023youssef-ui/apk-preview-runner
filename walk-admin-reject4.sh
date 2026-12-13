@@ -128,7 +128,24 @@ if ! assert_identity "$TARGET" "$SEEN"; then
 fi
 tap_text "المبلغ غلط"; sleep 3
 adb exec-out screencap -p > shots/03-reason-chosen.png || true
-tap_text "تأكيد الرفض"; sleep 10
+if [ "${FAIL_PROOF:-0}" = "1" ]; then
+  # Cut the network after the reason is chosen, so the confirm has to fail. Nothing reaches the
+  # server and the screen must say why instead of closing.
+  adb shell svc wifi disable </dev/null >/dev/null 2>&1 || true
+  adb shell settings put global airplane_mode_on 1 </dev/null >/dev/null 2>&1 || true
+  adb shell am broadcast -a android.intent.action.AIRPLANE_MODE </dev/null >/dev/null 2>&1 || true
+  sleep 4
+fi
+tap_text "تأكيد الرفض"; sleep 14
+adb exec-out screencap -p > shots/04-after-reject.png || true
+texts
+if [ "${FAIL_PROOF:-0}" = "1" ]; then
+  adb shell settings put global airplane_mode_on 0 </dev/null >/dev/null 2>&1 || true
+  adb shell am broadcast -a android.intent.action.AIRPLANE_MODE </dev/null >/dev/null 2>&1 || true
+  adb shell svc wifi enable </dev/null >/dev/null 2>&1 || true
+  echo "FAIL_PROOF_DONE"
+  exit 0
+fi
 adb exec-out screencap -p > shots/04-after-reject.png || true
 texts
 adb exec-out screencap -p > shots/05-queue-after.png || true
