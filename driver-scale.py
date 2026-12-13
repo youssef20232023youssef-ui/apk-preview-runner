@@ -116,10 +116,15 @@ def restart(pkg):
     time.sleep(10)
 
 
-def tab(x_eighths, h, settle=8):
-    w = int(size().split("x")[0])
-    sh("adb shell input tap %d %d" % (w * x_eighths // 8, h - 230))
-    time.sleep(settle)
+def tab_slot(label, settle=8):
+    """Tap a bar slot by its contentDescription, so a taller bar cannot make the tap miss."""
+    for n in nodes(dump()):
+        if label in (n.get("desc") or ""):
+            sh("adb shell input tap %d %d" % (n["x"], n["y"]))
+            time.sleep(settle)
+            return True
+    print("slot not found:", label, flush=True)
+    return False
 
 
 def main():
@@ -142,10 +147,10 @@ def main():
         w, h = [int(v) for v in size().split("x")]
         shot("01-home-%s" % tag)
         print("bar texts %s:" % tag, [n["text"] for n in nodes(dump()) if n["text"] and n["y"] > h - 300], flush=True)
-        tab(1, h)
+        tab_slot("حسابي")
         shot("02-account-%s" % tag)
         print("account texts %s:" % tag, [n["text"] for n in nodes(dump()) if n["text"]][:8], flush=True)
-        tab(5, h)
+        tab_slot("أطفالي")
         shot("03-children-%s" % tag)
     sh("adb shell settings put system font_scale 1.0")
     time.sleep(6)
