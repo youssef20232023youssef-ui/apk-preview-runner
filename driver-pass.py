@@ -124,6 +124,11 @@ def main():
             time.sleep(2)
         if tap("الاشتراك والمدفوعات", settle=12, timeout=12):
             shot("05-subscription")
+            # A pushed screen hides the tab bar, so leave by its own back arrow at the top.
+            size = sh("adb shell wm size").stdout.strip().split()[-1]
+            w, h = [int(v) for v in size.split("x")]
+            sh("adb shell input tap %d %d" % (w - 110, h // 12))
+            time.sleep(8)
     tab(3)
     shot("06-services")
     if tap("المدفوعات", settle=14, timeout=12):
