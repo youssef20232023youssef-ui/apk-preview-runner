@@ -105,6 +105,10 @@ tap_text "المدفوعات"; sleep 10
 adb exec-out screencap -p > shots/01-queue-before.png || true
 texts
 
+echo "=== scroll the claim card so the second action is on screen"
+adb shell input swipe 540 1900 540 1000 400 </dev/null >/dev/null 2>&1; sleep 3
+adb exec-out screencap -p > shots/01b-scrolled.png || true
+texts
 echo "=== open the rejection screen"
 tap_any "رفض" "رفض الدفعة"; sleep 9
 adb exec-out screencap -p > shots/02-reject-screen.png || true
