@@ -99,7 +99,7 @@ def tab(x_eighths, settle=9):
 
 
 def main():
-    """One pass over the parent flow, a frame per screen."""
+    """The whole parent flow by tab coordinates, never the system BACK key."""
     os.makedirs(SHOTS, exist_ok=True)
     type_into(0, EMAIL)
     type_into(1, PASSWORD)
@@ -124,20 +124,17 @@ def main():
             time.sleep(2)
         if tap("الاشتراك والمدفوعات", settle=12, timeout=12):
             shot("05-subscription")
-            sh("adb shell input keyevent 4")
-            time.sleep(5)
-        sh("adb shell input keyevent 4")
-        time.sleep(5)
     tab(3)
     shot("06-services")
-    if tap("المدفوعات", settle=12, timeout=12):
+    if tap("المدفوعات", settle=14, timeout=12):
         shot("07-payments")
-        sh("adb shell input keyevent 4")
-        time.sleep(5)
-    if tap("الطلبات", settle=12, timeout=12):
+    tab(3)
+    if tap("الطلبات", settle=14, timeout=12):
         shot("08-requests")
     tab(1)
     shot("09-account")
+    if tap("تغيير الباسورد", settle=8, timeout=12):
+        shot("10-change-password")
     print("texts:", [n["text"] for n in nodes(dump())][:30], flush=True)
 
 
