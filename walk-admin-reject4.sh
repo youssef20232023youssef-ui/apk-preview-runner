@@ -134,6 +134,10 @@ if [ "${FAIL_PROOF:-0}" = "1" ]; then
   adb shell svc wifi disable </dev/null >/dev/null 2>&1 || true
   adb shell settings put global airplane_mode_on 1 </dev/null >/dev/null 2>&1 || true
   adb shell am broadcast -a android.intent.action.AIRPLANE_MODE </dev/null >/dev/null 2>&1 || true
+  # The radio toggles above do not always take on an emulator, and a confirm that quietly
+  # succeeds proves nothing. A dead proxy makes every request from the app fail at the socket,
+  # and it is undone below.
+  adb shell settings put global http_proxy 127.0.0.1:9 </dev/null >/dev/null 2>&1 || true
   sleep 4
 fi
 tap_text "تأكيد الرفض"; sleep 14
@@ -143,6 +147,7 @@ if [ "${FAIL_PROOF:-0}" = "1" ]; then
   adb shell settings put global airplane_mode_on 0 </dev/null >/dev/null 2>&1 || true
   adb shell am broadcast -a android.intent.action.AIRPLANE_MODE </dev/null >/dev/null 2>&1 || true
   adb shell svc wifi enable </dev/null >/dev/null 2>&1 || true
+  adb shell settings put global http_proxy :0 </dev/null >/dev/null 2>&1 || true
   echo "FAIL_PROOF_DONE"
   exit 0
 fi
