@@ -31,6 +31,17 @@ sleep 2
 adb shell am start -W -n "$P/com.nemo.kids.teacher.MainActivity" </dev/null 2>&1 | tail -3
 sleep 10
 adb exec-out screencap -p > shots/utc-99-home.png
+
+# A third pass in a zone far from Cairo. UTC is only two hours away and a fix that accidentally
+# followed the device could still look plausible there; Los Angeles could not.
+echo "=== pass 3: Los Angeles"
+settz America/Los_Angeles
+echo "device date: $(adb shell date | tr -d '\r')"
+adb shell am force-stop $P >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -W -n "$P/com.nemo.kids.teacher.MainActivity" </dev/null 2>&1 | tail -3
+sleep 10
+adb exec-out screencap -p > shots/la-99-home.png
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
 adb pull /sdcard/ui.xml /tmp/ui-utc.xml >/dev/null 2>&1 || true
 grep -o 'text="[^"]*"' /tmp/ui-utc.xml 2>/dev/null | head -40 || true
