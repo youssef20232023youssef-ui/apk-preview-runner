@@ -49,6 +49,8 @@ jobs:
           NEMO_ACTIVATION_SHOT: ${{ inputs.activation_shot }}
           NEMO_VERIFY_EMAIL: ${{ inputs.verify_email }}
           NEMO_ACTIVITY: ${{ inputs.activity }}
+          NEMO_PARENT_USER: ${{ secrets.NEMO_PARENT_USER }}
+          NEMO_PARENT_PASS: ${{ secrets.NEMO_PARENT_PASS }}
           PACKAGE: ${{ inputs.package }}
           TABS: ${{ inputs.tabs }}
         uses: reactivecircus/android-emulator-runner@v2
