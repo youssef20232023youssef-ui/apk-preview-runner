@@ -114,7 +114,9 @@ def main():
     pid_after = sh("adb shell pidof %s" % PKG).stdout.strip()
     print("pid after resize:", pid_after, "same=" + str(pid_before == pid_after and pid_before != ""), flush=True)
     print("logcat after resize:", flush=True)
-    print(sh("adb logcat -d -v brief | grep -iE 'nemo|ActivityManager|FATAL|AndroidRuntime' | tail -40").stdout, flush=True)
+    sh("adb logcat -d > /tmp/lc_s.txt")
+    print(sh("grep -n -A 60 'FATAL EXCEPTION' /tmp/lc_s.txt | head -90").stdout, flush=True)
+    print(sh("grep -n -E 'AndroidRuntime|has died|Force finishing|nemo.kids' /tmp/lc_s.txt | head -20").stdout, flush=True)
     still = find("أهلاً", timeout=25)
     print("still signed in after resize:", bool(still), flush=True)
     if not still:
@@ -129,6 +131,9 @@ def main():
     time.sleep(12)
     shot("04-cold-start")
     print("signed in after cold start:", bool(find("أهلاً", timeout=30)), flush=True)
+    print("pid after cold start:", sh("adb shell pidof %s" % PKG).stdout.strip(), flush=True)
+    sh("adb logcat -d > /tmp/lc_c.txt")
+    print("cold start crash:", sh("grep -n -A 40 'FATAL EXCEPTION' /tmp/lc_c.txt | head -60").stdout, flush=True)
 
 
 if __name__ == "__main__":
