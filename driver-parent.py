@@ -152,8 +152,9 @@ def main():
     time.sleep(6)
 
     # 1) create a child through the form
-    if not tab_until("حسابي", "إضافة طفل"):
+    if not tab_until("حسابي", EMAIL):
         shot("01-no-account")
+        print("stuck on:", [t for t in texts()][:16], flush=True)
         return
     shot("01-account")
     if not tap("إضافة طفل", settle=10, timeout=20):
@@ -199,7 +200,7 @@ def main():
             if tap("إذن غياب", settle=12, timeout=20):
                 shot("09-absence-form")
                 print("absence form:", texts()[:20], flush=True)
-    tab_until("حسابي", "إضافة طفل")
+    tab_until("حسابي", EMAIL)
     time.sleep(4)
     shot("10-account")
     print("account:", texts()[:16], flush=True)
