@@ -10,7 +10,7 @@ for i in $(seq 1 30); do
 done
 mkdir -p shots
 P=com.nemo.kids.admin.debug
-TARGET=PAY_AP2VTEZNGB
+TARGET="${TARGET_ID:-PAY_AP2VTEZNGB}"
 adb install -r app.apk </dev/null || adb install app.apk </dev/null
 adb shell pm clear "$P" </dev/null >/dev/null 2>&1 || true
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
