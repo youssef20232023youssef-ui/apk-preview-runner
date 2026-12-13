@@ -83,13 +83,15 @@ for line in "${PLAN[@]}"; do
   i=$((i+1))
 done
 echo "FILLED=$i"
-SIGNIN=$(python3 /tmp/ui.py tap "دخول" | head -1)
+SIGNIN=$(python3 /tmp/ui.py tap "تسجيل الدخول" | head -1)
+[ -z "$SIGNIN" ] && SIGNIN=$(python3 /tmp/ui.py tap "دخول" | head -1)
 echo "TAP_SIGNIN=${SIGNIN:-none}"
 [ -n "$SIGNIN" ] && set -- $SIGNIN && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
 for wait in 1 2 3 4 5 6 7 8; do
   sleep 5
   dump
-  if grep -q "الشهر" /tmp/ui.xml 2>/dev/null; then echo "HOME_LANDED wait=$wait"; break; fi
+  if grep -q "الحضور" /tmp/ui.xml 2>/dev/null && ! grep -q "تسجيل الدخول" /tmp/ui.xml 2>/dev/null; then echo "HOME_LANDED wait=$wait"; break; fi
+  if grep -q "الشهر" /tmp/ui.xml 2>/dev/null; then echo "HOME_LANDED_MONTH wait=$wait"; break; fi
   if grep -q "مفيش اتصال\|مقدرناش\|الجلسة\|كلمة السر" /tmp/ui.xml 2>/dev/null; then echo "HOME_FAILED wait=$wait"; break; fi
   echo "still loading wait=$wait"
 done
