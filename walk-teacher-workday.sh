@@ -87,24 +87,23 @@ SIGNIN=$(python3 /tmp/ui.py tap "تسجيل الدخول" | head -1)
 [ -z "$SIGNIN" ] && SIGNIN=$(python3 /tmp/ui.py tap "دخول" | head -1)
 echo "TAP_SIGNIN=${SIGNIN:-none}"
 [ -n "$SIGNIN" ] && set -- $SIGNIN && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
-# First sign-in on a staff account opens a one-off notice («الباسورد بتاعك») that has to be
-# acknowledged before the home screen exists; dismiss it and any like it, then look for home.
-for d in 1 2 3 4; do
-  sleep 3
-  dump
-  OK=$(python3 /tmp/ui.py tap "تمام" | head -1)
-  echo "DISMISS round=$d TAP=${OK:-none}"
-  if [ -z "$OK" ]; then break; fi
-  set -- $OK
-  adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
-done
-
-for wait in 1 2 3 4 5 6 7 8; do
+# After the tap the app can put a one-off notice («الباسورد بتاعك») over the home, and the
+# notice appears a few seconds later than the tap, so acknowledgement and the home check are
+# the same loop: each round, dismiss anything standing in front, then look for the tabs.
+for wait in 1 2 3 4 5 6 7 8 9 10 11 12; do
   sleep 5
   dump
-  if grep -q "الحضور" /tmp/ui.xml 2>/dev/null && ! grep -q "تسجيل الدخول" /tmp/ui.xml 2>/dev/null; then echo "HOME_LANDED wait=$wait"; break; fi
-  if grep -q "الشهر" /tmp/ui.xml 2>/dev/null; then echo "HOME_LANDED_MONTH wait=$wait"; break; fi
-  if grep -q "مفيش اتصال\|مقدرناش\|الجلسة\|كلمة السر" /tmp/ui.xml 2>/dev/null; then echo "HOME_FAILED wait=$wait"; break; fi
+  if grep -q "الحضور" /tmp/ui.xml 2>/dev/null && ! grep -q "تسجيل الدخول" /tmp/ui.xml 2>/dev/null && ! grep -q "الباسورد بتاعك" /tmp/ui.xml 2>/dev/null; then
+    echo "HOME_LANDED wait=$wait"; break
+  fi
+  OK=$(python3 /tmp/ui.py tap "تمام" | head -1)
+  if [ -n "$OK" ]; then
+    echo "DISMISS wait=$wait TAP=$OK"
+    set -- $OK
+    adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
+    continue
+  fi
+  if grep -q "مفيش اتصال\|مقدرناش\|كلمة السر" /tmp/ui.xml 2>/dev/null; then echo "HOME_FAILED wait=$wait"; break; fi
   echo "still loading wait=$wait"
 done
 adb exec-out screencap -p > shots/01-home.png || true
