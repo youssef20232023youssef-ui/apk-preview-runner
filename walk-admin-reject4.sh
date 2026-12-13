@@ -155,6 +155,9 @@ sleep 4
 adb exec-out screencap -p > shots/04a-six-seconds.png || true
 sleep 8
 adb exec-out screencap -p > shots/04-after-reject.png || true
+# A frozen framebuffer returns the same bytes twice and looks like a screen that never changed.
+# Log the hashes so a stale frame cannot pass for evidence.
+md5sum shots/04-2s.png shots/04a-six-seconds.png shots/04-after-reject.png 2>/dev/null || true
 # What the app did, not what it drew: the lines around the request.
 adb logcat -d -v brief </dev/null 2>/dev/null | grep -iE "nemo|okhttp|http|Exception|FATAL|AndroidRuntime" | tail -80 || true
 texts

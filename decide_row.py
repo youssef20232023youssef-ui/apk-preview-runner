@@ -26,11 +26,12 @@ def login():
     if not user or not pw:
         print("DECIDE_ABORT no admin credential in the environment")
         sys.exit(2)
-    r = post({"action": "auth.login", "apiVersion": 1,
+    # The app's own door for staff: one field takes the username or the email, plus a device name.
+    r = post({"action": "staff.login", "apiVersion": 1,
               "client": {"app": APP, "versionCode": VC, "platform": "android", "lang": "ar"},
-              "payload": {"email": user, "password": pw}})
+              "payload": {"username": user, "password": pw, "device": "harness"}})
     if not r.get("ok"):
-        print("DECIDE_ABORT login " + json.dumps(r.get("error") or {}))
+        print("DECIDE_ABORT staff.login " + json.dumps(r.get("error") or {}))
         sys.exit(2)
     d = r["data"]
     return d["token"], d["sessionKey"]
