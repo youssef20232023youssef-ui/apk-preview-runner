@@ -157,7 +157,11 @@ sleep 8
 adb exec-out screencap -p > shots/04-after-reject.png || true
 # A frozen framebuffer returns the same bytes twice and looks like a screen that never changed.
 # Log the hashes so a stale frame cannot pass for evidence.
-md5sum shots/04-2s.png shots/04a-six-seconds.png shots/04-after-reject.png 2>/dev/null || true
+md5sum shots/*.png 2>/dev/null | tee /tmp/hashes.txt || true
+# Two frames with the same hash are indistinguishable from a frozen framebuffer. Name them.
+awk '{print $1}' /tmp/hashes.txt | sort | uniq -d | while read -r h; do
+  echo "SUSPECT_IDENTICAL_FRAMES $h: $(grep "^$h" /tmp/hashes.txt | awk '{print $2}' | tr '\n' ' ')"
+done
 # What the app did, not what it drew: the lines around the request.
 adb logcat -d -v brief </dev/null 2>/dev/null | grep -iE "nemo|okhttp|http|Exception|FATAL|AndroidRuntime" | tail -80 || true
 texts
