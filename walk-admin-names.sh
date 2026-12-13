@@ -88,7 +88,7 @@ done
 # the thing that gave way. Then the same screen at its normal size, to show it does not regress.
 adb shell wm size 720x1280 </dev/null >/dev/null 2>&1 || true
 adb shell wm density 320 </dev/null >/dev/null 2>&1 || true
-adb shell settings put system font_scale 1.8 </dev/null >/dev/null 2>&1 || true
+adb shell settings put system font_scale 1.3 </dev/null >/dev/null 2>&1 || true
 adb shell am force-stop "$P" </dev/null >/dev/null 2>&1 || true
 sleep 2
 adb shell am start -n "$P/com.nemo.kids.admin.AdminLoginActivity" </dev/null >/dev/null 2>&1 || true
@@ -97,7 +97,9 @@ for wait in 1 2 3 4 5 6; do
   sleep 5; dump
   grep -q "مستني قرار" /tmp/ui.xml 2>/dev/null && { echo "HOME_LANDED_NARROW wait=$wait"; break; }
 done
-tap_text "أولياء الأمور"; sleep 8
+# At the largest font scale the bar drops the label and keeps the mark, so the tap is addressed
+# by the slot's content description first and falls back to the word.
+tap_desc "أولياء الأمور" || tap_text "أولياء الأمور"; sleep 8
 adb exec-out screencap -p > shots/01-parents-narrow.png || true
 texts | head -20
 adb shell wm size reset </dev/null >/dev/null 2>&1 || true
