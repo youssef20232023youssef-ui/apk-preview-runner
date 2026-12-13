@@ -125,9 +125,15 @@ def texts():
 TAB = {"home": 1, "children": 3, "services": 5, "account": 7}
 
 
+def tabxy(eighths, settle=8):
+    w, h = [int(v) for v in size().split("x")]
+    sh("adb shell input tap %d %d" % (w * eighths // 8, h - 180))
+    time.sleep(settle)
+
+
 def gotab(slot, marker, tries=3):
     for i in range(tries):
-        tab(TAB[slot], settle=7)
+        tabxy(TAB[slot], settle=8)
         if find(marker, timeout=8):
             print("tab ok:", slot, i + 1, flush=True)
             return True
