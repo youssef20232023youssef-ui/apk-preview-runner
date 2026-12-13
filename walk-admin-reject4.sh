@@ -13,7 +13,7 @@ P=com.nemo.kids.admin.debug
 TARGET="${TARGET_ID:-PAY_AP2VTEZNGB}"
 adb install -r app.apk </dev/null || adb install app.apk </dev/null
 adb shell pm clear "$P" </dev/null >/dev/null 2>&1 || true
-dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
+dump() { adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
 texts() {
   python3 - <<'PY2' 2>&1 | head -40
 import re
@@ -140,7 +140,9 @@ if [ "${FAIL_PROOF:-0}" = "1" ]; then
   adb shell settings put global http_proxy 127.0.0.1:9 </dev/null >/dev/null 2>&1 || true
   sleep 4
 fi
-tap_text "تأكيد الرفض"; sleep 14
+tap_text "تأكيد الرفض"; sleep 6
+adb exec-out screencap -p > shots/04a-six-seconds.png || true
+sleep 8
 adb exec-out screencap -p > shots/04-after-reject.png || true
 texts
 if [ "${FAIL_PROOF:-0}" = "1" ]; then
