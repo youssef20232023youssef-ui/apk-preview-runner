@@ -49,9 +49,11 @@ def signed(action, payload, tok, key):
 
 if __name__ == "__main__":
     pid = sys.argv[1]
+    print("DECIDE_START " + time.strftime("%H:%M:%S", time.gmtime()) + "Z")
     tok, key = login()
     r = signed("admin.payments.review",
                {"paymentId": pid, "decision": "REJECT", "rejectReasonCode": "WRONG_AMOUNT"},
                tok, key)
+    print("DECIDE_END " + time.strftime("%H:%M:%S", time.gmtime()) + "Z")
     print("DECIDE_RESULT " + ("OK " + json.dumps(r.get("data"), ensure_ascii=False)
                              if r.get("ok") else json.dumps(r.get("error") or {})))
