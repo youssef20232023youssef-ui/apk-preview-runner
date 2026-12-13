@@ -88,9 +88,26 @@ tap_text "المدفوعات"; sleep 9
 adb exec-out screencap -p > shots/01-queue.png || true
 coords=$(scroll_to_desc "رفض الدفعة $TARGET")
 if [ -z "$coords" ]; then echo "ABORT_NO_ACTION"; exit 3; fi
+# A Compose list keeps moving after a swipe, so coordinates read mid-fling are stale by the time
+# the tap lands. Let it settle, read again, and only then tap - and confirm the destination
+# opened before doing anything else.
+sleep 3
+dump
+coords=$(python3 find_desc.py "رفض الدفعة $TARGET" | head -1)
+echo "SETTLED_ACTION=$coords"
+if [ -z "$coords" ]; then echo "ABORT_ACTION_MOVED"; exit 3; fi
 set -- $coords
 adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
 sleep 6
+dump
+if ! grep -q "رفض الدفعة" /tmp/ui.xml; then
+  echo "REJECT_SCREEN_DID_NOT_OPEN retrying once"
+  coords=$(python3 find_desc.py "رفض الدفعة $TARGET" | head -1)
+  [ -n "$coords" ] && set -- $coords && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
+  sleep 6
+  dump
+  grep -q "رفض الدفعة" /tmp/ui.xml || { echo "ABORT_NO_REJECT_SCREEN"; adb exec-out screencap -p > shots/02b-no-screen.png || true; exit 3; }
+fi
 adb exec-out screencap -p > shots/02-reject-no-reason.png || true
 dump
 SEEN=$(python3 - <<'PY3'
