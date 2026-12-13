@@ -181,6 +181,16 @@ for attempt in 1 2 3; do
   adb shell am force-stop "$P" </dev/null >/dev/null 2>&1 || true
   sleep 3
 done
+# Before any frame counts, prove the app is the thing in front and drawing its own words. Two
+# owner runs tonight were lost to the Pixel Launcher's "isn't responding" dialog sitting over the
+# app; its buttons were read as if they were ours. The guard checks the focused package and the
+# marker text, and refuses the run rather than photographing a launcher.
+if ! python3 guard.py "تسجيل الدخول" 60; then
+  echo "HARNESS FAILURE: app not in front or not drawing its own words - dropping this run's frames"
+  rm -f shots/*.png
+  exit 2
+fi
+
 echo "SIGNIN_ON_SCREEN ${landed:-no}"
 adb exec-out screencap -p > shots/01-signin.png
 
