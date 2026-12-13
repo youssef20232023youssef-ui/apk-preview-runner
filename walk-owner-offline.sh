@@ -64,6 +64,10 @@ for attempt in 1 2 3; do
   tap_text "Wait" >/dev/null 2>&1 || true
   echo "LAUNCH attempt=$attempt: $(adb shell am start -W -n "$P/com.nemo.kids.owner.OwnerLoginActivity" </dev/null 2>&1 | tr '\n' ' ')"
   sleep 12
+  # The launcher on this emulator throws its own "isn't responding" dialog over the app; it is
+  # dismissed by its own button, never with BACK, and only then is the screen read.
+  tap_text "Wait" >/dev/null 2>&1 || true
+  sleep 2
   if [ -n "$(byid field-user)" ] && [ -n "$(byid field-code)" ]; then landed="attempt=$attempt"; break; fi
   echo "SIGNIN_NOT_ON_SCREEN attempt=$attempt"
   adb shell am force-stop "$P" </dev/null >/dev/null 2>&1 || true
