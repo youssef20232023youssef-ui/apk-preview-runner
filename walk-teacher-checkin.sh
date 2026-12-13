@@ -83,8 +83,9 @@ for line in "${PLAN[@]}"; do
   i=$((i+1))
 done
 echo "FILLED=$i"
-SIGNIN=$(python3 /tmp/ui.py tap "تسجيل الدخول" | head -1)
-[ -z "$SIGNIN" ] && SIGNIN=$(python3 /tmp/ui.py tap "دخول" | head -1)
+# The heading reads «تسجيل الدخول» and the button «دخول»; matching the heading by its own words
+# taps dead space under it and the sign-in never happens.
+SIGNIN=$(python3 /tmp/ui.py tap "دخول" | head -1)
 echo "TAP_SIGNIN=${SIGNIN:-none}"
 [ -n "$SIGNIN" ] && set -- $SIGNIN && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
 # After the tap the app can put a one-off notice («الباسورد بتاعك») over the home, and the
