@@ -87,6 +87,18 @@ SIGNIN=$(python3 /tmp/ui.py tap "تسجيل الدخول" | head -1)
 [ -z "$SIGNIN" ] && SIGNIN=$(python3 /tmp/ui.py tap "دخول" | head -1)
 echo "TAP_SIGNIN=${SIGNIN:-none}"
 [ -n "$SIGNIN" ] && set -- $SIGNIN && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
+# First sign-in on a staff account opens a one-off notice («الباسورد بتاعك») that has to be
+# acknowledged before the home screen exists; dismiss it and any like it, then look for home.
+for d in 1 2 3 4; do
+  sleep 3
+  dump
+  OK=$(python3 /tmp/ui.py tap "تمام" | head -1)
+  echo "DISMISS round=$d TAP=${OK:-none}"
+  if [ -z "$OK" ]; then break; fi
+  set -- $OK
+  adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
+done
+
 for wait in 1 2 3 4 5 6 7 8; do
   sleep 5
   dump
