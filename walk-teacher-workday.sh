@@ -111,7 +111,7 @@ dump
 echo "--- HOME TEXTS ---"
 python3 /tmp/ui.py texts | head -40
 
-for tab in "الحضور:02-records" "الحساب:03-account"; do
+for tab in "سجلي:02-attendance" "الحساب:03-account"; do
   label="${tab%%:*}"; out="${tab##*:}"
   COORDS=$(python3 /tmp/ui.py tap "$label" | head -1)
   echo "TAP=$label -> ${COORDS:-none}"
