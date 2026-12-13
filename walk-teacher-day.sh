@@ -1,82 +1,76 @@
 #!/usr/bin/env bash
-# Teacher, as a teacher on a school morning: sign in, try to register attendance (two photos),
-# then walk the tabs. Photographs each step and prints what is on the screen.
+# Teacher day walkthrough: install the signed release, open it from the launcher, sign in,
+# try to register attendance the way a teacher would (two photos), then walk the tabs.
+# Every step prints what is on screen, so a missing button reads as missing, not as done.
 set -uo pipefail
 mkdir -p shots
 P=com.nemo.kids.teacher
 
+adb uninstall com.nemo.kids.teacher >/dev/null 2>&1 || true
 adb uninstall com.nemo.kids.teacher.debug >/dev/null 2>&1 || true
-adb install -r app.apk </dev/null >/dev/null 2>&1 || adb install app.apk </dev/null >/dev/null 2>&1
-adb shell pm clear "$P" >/dev/null 2>&1 || true
+echo "INSTALL:"
+adb install app.apk </dev/null 2>&1 | tail -2 || adb install -r app.apk </dev/null 2>&1 | tail -2
 adb shell cmd uimode night no >/dev/null 2>&1 || true
-adb root >/dev/null 2>&1 || true; sleep 2
+echo "PACKAGES:"
+adb shell pm list packages 2>/dev/null | grep -i nemo
+
+cat > /tmp/ui.py <<'PY'
+import re, sys
+mode, arg = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else '')
+x = open('/tmp/ui.xml', encoding='utf-8').read()
+nodes = re.findall(r'<node[^>]*/?>', x)
+def bounds(n):
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if not b: return None
+    x1, y1, x2, y2 = map(int, b.groups())
+    return x1, y1, x2, y2
+def text(n):
+    return (re.search(r'text="([^"]*)"', n) or [None, ''])[1]
+if mode == 'tap':
+    for n in nodes:
+        b = bounds(n)
+        if b and text(n).strip() == arg:
+            print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2); break
+elif mode == 'fields':
+    out = []
+    for n in nodes:
+        b = bounds(n)
+        if not b: continue
+        cls = (re.search(r'class="([^"]*)"', n) or [None, ''])[1]
+        if 'EditText' in cls:
+            out.append(((b[1] + b[3]) // 2, (b[0] + b[2]) // 2))
+    out.sort()
+    for y, x in out: print(x, y)
+elif mode == 'anr':
+    for n in nodes:
+        b = bounds(n)
+        if b and text(n).strip() in ('Wait', 'انتظار', 'Close app', 'إغلاق التطبيق'):
+            print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2); break
+elif mode == 'texts':
+    for n in nodes:
+        t = text(n)
+        if t.strip(): print("TEXT:", t)
+PY
 
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
-texts() {
-  python3 - <<'PY' 2>&1 | head -45
-import re
-x = open('/tmp/ui.xml', encoding='utf-8').read()
-for n in re.findall(r'<node[^>]*/?>', x):
-    t = (re.search(r'text="([^"]*)"', n) or [None, ''])[1]
-    if t.strip(): print("TEXT:", t)
-PY
-}
-fields() {
-  dump
-  python3 - <<'PY'
-import re
-x = open('/tmp/ui.xml', encoding='utf-8').read()
-out = []
-for n in re.findall(r'<node[^>]*/?>', x):
-    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    if not b: continue
-    cls = (re.search(r'class="([^"]*)"', n) or [None, ''])[1]
-    if 'EditText' in cls:
-        out.append(((int(b.group(2)) + int(b.group(4))) // 2, (int(b.group(1)) + int(b.group(3))) // 2))
-out.sort()
-for y, x in out: print(x, y)
-PY
-}
-tap_text() {
-  dump
-  local coords=$(python3 find_text.py "$1" exact bottom 2>/dev/null | head -1)
-  echo "TAP_TEXT=$1 -> ${coords:-none}"
-  [ -n "$coords" ] && set -- $coords && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
-}
-tap_prefix() {
-  dump
-  local coords=$(python3 find_text.py "$1" prefix top 2>/dev/null | head -1)
-  echo "TAP_PREFIX=$1 -> ${coords:-none}"
-  [ -n "$coords" ] && set -- $coords && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
-}
-grant_camera() {
-  for n in 1 2 3; do
-    dump
-    local c=$(python3 find_text.py "While using the app" prefix bottom 2>/dev/null | head -1)
-    [ -z "$c" ] && c=$(python3 find_text.py "أثناء استخدام التطبيق" prefix bottom 2>/dev/null | head -1)
-    [ -z "$c" ] && c=$(python3 find_text.py "Allow" prefix bottom 2>/dev/null | head -1)
-    [ -z "$c" ] && c=$(python3 find_text.py "السماح" prefix bottom 2>/dev/null | head -1)
-    if [ -z "$c" ]; then echo "CAMERA_DIALOG none n=$n"; return; fi
-    echo "CAMERA_DIALOG allow n=$n -> $c"
-    set -- $c; adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1; sleep 3
-  done
-}
 
-landed=""
-for attempt in 1 2 3 4; do
-  adb shell am start -W -n "$P/com.nemo.kids.teacher.TeacherLoginActivity" </dev/null >/dev/null 2>&1 || true
-  sleep 9
-  mapfile -t PLAN < <(fields)
-  if [ "${#PLAN[@]}" -ge 2 ]; then landed="attempt=$attempt"; break; fi
-  echo "SIGNIN_NOT_ON_SCREEN attempt=$attempt"
-  tap_text "Wait" >/dev/null 2>&1 || true
-  adb shell am force-stop "$P" >/dev/null 2>&1 || true
-  sleep 3
+echo "START:"
+adb shell am start -W -n "$P/com.nemo.kids.teacher.MainActivity" </dev/null 2>&1 | tail -5
+for round in 1 2 3 4 5 6; do
+  sleep 5
+  dump
+  if grep -q "تسجيل الدخول" /tmp/ui.xml 2>/dev/null; then echo "SIGNIN_ON_SCREEN round=$round"; break; fi
+  ANR=$(python3 /tmp/ui.py anr | head -1)
+  echo "PRE round=$round ANR=${ANR:-none}"
+  if [ -n "$ANR" ]; then set -- $ANR; adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1; fi
+  adb shell monkey -p "$P" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 done
-echo "SIGNIN_ON_SCREEN ${landed:-no}"
-if ! python3 guard.py "تسجيل الدخول" 60; then echo "HARNESS FAILURE: not the app"; rm -f shots/*.png; exit 2; fi
-adb exec-out screencap -p > shots/01-login.png || true
+adb exec-out screencap -p > shots/00-signin.png || true
+dump
+python3 /tmp/ui.py texts | head -25
 
+python3 /tmp/ui.py fields > /tmp/plan.txt
+mapfile -t PLAN < /tmp/plan.txt
 VALUES=("${NEMO_TEACHER_USER:-}" "${NEMO_TEACHER_PASS:-}")
 i=0
 for line in "${PLAN[@]}"; do
@@ -89,48 +83,82 @@ for line in "${PLAN[@]}"; do
   i=$((i+1))
 done
 echo "FILLED=$i"
-c=$(python3 find_text.py "تسجيل الدخول" exact bottom 2>/dev/null | head -1)
-[ -z "$c" ] && c=$(python3 find_text.py "دخول" exact bottom 2>/dev/null | head -1)
-echo "TAP_SIGNIN=${c:-none}"
-[ -n "$c" ] && set -- $c && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
+SIGNIN=$(python3 /tmp/ui.py tap "تسجيل الدخول" | head -1)
+[ -z "$SIGNIN" ] && SIGNIN=$(python3 /tmp/ui.py tap "دخول" | head -1)
+echo "TAP_SIGNIN=${SIGNIN:-none}"
+[ -n "$SIGNIN" ] && set -- $SIGNIN && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
+# After the tap the app can put a one-off notice («الباسورد بتاعك») over the home, and the
+# notice appears a few seconds later than the tap, so acknowledgement and the home check are
+# the same loop: each round, dismiss anything standing in front, then look for the tabs.
 for wait in 1 2 3 4 5 6 7 8 9 10 11 12; do
-  sleep 5; dump
-  if grep -q "الرئيسية" /tmp/ui.xml 2>/dev/null && ! grep -q "تسجيل الدخول" /tmp/ui.xml 2>/dev/null; then echo "HOME_LANDED wait=$wait"; break; fi
-  OK=$(python3 find_text.py "تمام" exact bottom 2>/dev/null | head -1)
-  if [ -n "$OK" ]; then echo "DISMISS wait=$wait"; set -- $OK; adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1; continue; fi
+  sleep 5
+  dump
+  if grep -q "الحضور" /tmp/ui.xml 2>/dev/null && ! grep -q "تسجيل الدخول" /tmp/ui.xml 2>/dev/null && ! grep -q "الباسورد بتاعك" /tmp/ui.xml 2>/dev/null; then
+    echo "HOME_LANDED wait=$wait"; break
+  fi
+  OK=$(python3 /tmp/ui.py tap "تمام" | head -1)
+  if [ -n "$OK" ]; then
+    echo "DISMISS wait=$wait TAP=$OK"
+    set -- $OK
+    adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
+    continue
+  fi
+  if grep -q "مفيش اتصال\|مقدرناش\|كلمة السر" /tmp/ui.xml 2>/dev/null; then echo "HOME_FAILED wait=$wait"; break; fi
   echo "still loading wait=$wait"
 done
-adb exec-out screencap -p > shots/02-home.png || true
-texts
+adb exec-out screencap -p > shots/01-home.png || true
+dump
+echo "--- HOME TEXTS ---"
+python3 /tmp/ui.py texts | head -40
 
-echo "=== try to register attendance"
-tap_text "تسجيل الحضور"; sleep 5
-grant_camera
-sleep 4
-adb exec-out screencap -p > shots/03-attendance-start.png || true
-texts
-echo "--- first photo"
-tap_prefix "صوّر"; sleep 10
-adb exec-out screencap -p > shots/04-photo-one.png || true
-texts
-echo "--- second photo"
-tap_prefix "صوّر"; sleep 10
-adb exec-out screencap -p > shots/05-photo-two.png || true
-texts
-for w in 1 2 3 4 5 6 7 8; do
-  sleep 5; dump
-  if grep -q "اتسجل\|سجلت حضورك\|تمام" /tmp/ui.xml 2>/dev/null; then echo "CHECKIN_RESULT wait=$w"; break; fi
+
+echo "=== attendance: what does the home offer"
+dump; python3 /tmp/ui.py texts | head -40
+tap_by() {
+  local c=$(python3 /tmp/ui.py tap "$1" | head -1)
+  echo "TAP=$1 -> ${c:-none}"
+  [ -n "$c" ] && set -- $c && adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1
+}
+tap_by "تسجيل الحضور"
+sleep 8
+dump; python3 /tmp/ui.py texts | head -40
+adb exec-out screencap -p > shots/04-attendance-asked.png || true
+
+for n in 1 2 3; do
+  dump
+  c=$(python3 /tmp/ui.py tap "While using the app" | head -1)
+  [ -z "$c" ] && c=$(python3 /tmp/ui.py tap "أثناء استخدام التطبيق" | head -1)
+  [ -z "$c" ] && c=$(python3 /tmp/ui.py tap "Allow" | head -1)
+  [ -z "$c" ] && c=$(python3 /tmp/ui.py tap "السماح" | head -1)
+  if [ -z "$c" ]; then echo "CAMERA_DIALOG none n=$n"; break; fi
+  echo "CAMERA_DIALOG allow n=$n -> $c"
+  set -- $c; adb shell input tap "$1" "$2" </dev/null >/dev/null 2>&1; sleep 4
+done
+adb exec-out screencap -p > shots/05-camera-allowed.png || true
+dump; python3 /tmp/ui.py texts | head -40
+
+echo "=== first photo"
+tap_by "صوّر الأولى"; sleep 12
+adb exec-out screencap -p > shots/06-photo-one.png || true
+dump; python3 /tmp/ui.py texts | head -40
+echo "=== second photo"
+tap_by "صوّر التانية"; sleep 12
+adb exec-out screencap -p > shots/07-photo-two.png || true
+dump; python3 /tmp/ui.py texts | head -40
+for w in 1 2 3 4 5 6 7 8 9 10; do
+  sleep 6; dump
+  if grep -q "سجلت حضورك\|اتسجل\|حضورك النهاردة" /tmp/ui.xml 2>/dev/null; then echo "CHECKIN_RESULT wait=$w"; break; fi
   echo "waiting result w=$w"
 done
-adb exec-out screencap -p > shots/06-checkin-result.png || true
-texts
+adb exec-out screencap -p > shots/08-checkin-result.png || true
+dump; python3 /tmp/ui.py texts | head -40
 
 echo "=== tabs"
-for tab in "الأطفال:07-kids" "الحضور:08-attendance" "الحساب:09-account"; do
+for tab in "الأطفال:09-kids" "الحضور:10-attendance" "الحساب:11-account"; do
   label="${tab%%:*}"; out="${tab##*:}"
-  tap_text "$label"; sleep 9
+  tap_by "$label"; sleep 10
   adb exec-out screencap -p > "shots/$out.png" || true
   echo "--- $label"
-  texts
+  dump; python3 /tmp/ui.py texts | head -40
 done
 ls -l shots; md5sum shots/*.png
