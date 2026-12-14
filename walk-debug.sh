@@ -213,13 +213,30 @@ try:
     root = ET.parse('/tmp/ui.xml').getroot()
 except Exception as e:
     print('', end=''); sys.exit(0)
-for node in root.iter('node'):
-    text = (node.get('text') or '') + ' ' + (node.get('content-desc') or '')
-    if want in text:
-        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
-        if m:
-            x1, y1, x2, y2 = map(int, m.groups())
-            print((x1 + x2) // 2, (y1 + y2) // 2); break
+def box(n):
+    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
+    return tuple(map(int, m.groups())) if m else None
+
+def centre(b):
+    return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+
+# An exact label first, then a clickable node that starts with it, then a substring.
+nodes = list(root.iter('node'))
+for test in ('exact', 'clickable', 'contains'):
+    for node in nodes:
+        label = ((node.get('text') or '') + ' ' + (node.get('content-desc') or '')).strip()
+        if not label:
+            continue
+        hit = (label == want) if test == 'exact' else (want in label)
+        if not hit:
+            continue
+        if test == 'clickable' and node.get('clickable') != 'true':
+            continue
+        b = box(node)
+        if b:
+            x, y = centre(b)
+            print(x, y)
+            raise SystemExit
 PYEOF
 )
       if [ -z "$COORDS" ]; then echo "tapText: '$arg' not on screen"; else
