@@ -19,6 +19,7 @@
 #               clear             empty the focused field (a prefilled field would otherwise
 #                                 receive the new text appended to the old)
 #               hideIme           close the keyboard if it is up (back closes the IME, not the screen)
+#               edit:N            tap the Nth text input on screen (0-based), no label needed
 #               field:LABEL       tap the text input that sits under the label LABEL
 #                                 (a Compose field's label is a separate node, so tapping the
 #                                  label focuses nothing - this finds the EditText below it)
@@ -168,6 +169,28 @@ PYEOF
       timeout 20 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
       adb shell cat /sdcard/ui.xml > "shots/$(printf '%02d' "$i")-${arg:-ui}.xml" 2>/dev/null
       echo "ui dump: $(wc -c < "shots/$(printf '%02d' "$i")-${arg:-ui}.xml") bytes"; i=$((i+1));;
+    edit)
+      # Tap the Nth text input on screen, 0-based. Immune to label layout changes.
+      timeout 20 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+      adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
+      COORDS=$(python3 - "$arg" <<'PYEOF'
+import re, sys, xml.etree.ElementTree as ET
+idx = int(sys.argv[1] or 0)
+try:
+    root = ET.parse('/tmp/ui.xml').getroot()
+except Exception:
+    sys.exit(0)
+edits = [n for n in root.iter('node') if 'EditText' in (n.get('class') or '')]
+if idx < len(edits):
+    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', edits[idx].get('bounds') or '')
+    if m:
+        x1, y1, x2, y2 = map(int, m.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+PYEOF
+)
+      if [ -z "$COORDS" ]; then echo "edit: no input number $arg on screen"; else
+        echo "edit: input $arg at $COORDS"; adb shell input tap $COORDS; sleep 2
+      fi;;
     field)
       timeout 20 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
       adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
