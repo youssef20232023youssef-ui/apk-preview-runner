@@ -1,0 +1,72 @@
+name: debug-shots
+
+# The acceptance test for a Claude-written draft: install an unsigned-or-debug APK on a
+# real x86_64 emulator, launch it, and photograph each screen it reaches.
+#
+# Nothing here needs a login or an appetize key. Feed it a public APK URL and a package
+# name; it returns a screenshot per screen plus the logcat tail.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: Public https URL of the APK to install (a release asset URL works)
+        required: true
+      package:
+        description: Package name to launch, e.g. com.nemo.kids.connect.debug
+        required: true
+      activity:
+        description: Activity to launch, e.g. .MainActivity (empty = ask the package)
+        required: false
+        default: ''
+      steps:
+        description: "Screens to walk, ';'-separated - wait:3 ; tap:540,2200 ; shot:name ; key:4"
+        required: false
+        default: ''
+      label:
+        description: Short name for the artifact, e.g. connect-claude
+        required: false
+        default: debug
+
+jobs:
+  debug-shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the APK
+        run: |
+          curl -fL --retry 3 -o app.apk "${{ inputs.apk_url }}"
+          ls -l app.apk
+          file app.apk
+
+      - name: Make the hardware accelerator usable
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Boot an emulator, install, launch, walk, photograph
+        env:
+          PACKAGE: ${{ inputs.package }}
+          NEMO_ACTIVITY: ${{ inputs.activity }}
+          STEPS: ${{ inputs.steps }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash walk-debug.sh
+
+      - name: Upload screenshots and logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-shots-${{ inputs.label }}
+          path: shots/
+          if-no-files-found: warn
