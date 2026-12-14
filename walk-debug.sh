@@ -16,6 +16,8 @@
 #               key:4             keyevent (4 = back, 3 = home)
 #               shot:name         screenshot to shots/NN-name.png
 #               dump:name         save the UI hierarchy to shots/NN-name.xml
+#               clear             empty the focused field (a prefilled field would otherwise
+#                                 receive the new text appended to the old)
 #               hideIme           close the keyboard if it is up (back closes the IME, not the screen)
 #               field:LABEL       tap the text input that sits under the label LABEL
 #                                 (a Compose field's label is a separate node, so tapping the
@@ -147,6 +149,11 @@ print(' | '.join(v for v in vals if v))
 PYEOF
 )
       echo "fields now hold: $LANDED";;
+    clear)
+      # empty the focused field: jump to the end and delete a field's worth of characters
+      adb shell input keyevent 123
+      for _ in $(seq 1 60); do adb shell input keyevent 67; done
+      sleep 1; echo "field cleared";;
     hideIme)
       if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
         adb shell input keyevent 4; sleep 1; echo "keyboard closed"
