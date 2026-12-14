@@ -3,6 +3,9 @@ name: debug-shots
 # The acceptance test for a Claude-written draft: install an unsigned-or-debug APK on a
 # real x86_64 emulator, launch it, and photograph each screen it reaches.
 #
+# The pixel_6 profile is deliberate: pixel_7 ANRs its own Pixel Launcher under this software
+# renderer and the dialog steals focus from the app under test.
+#
 # Nothing here needs a login or an appetize key. Feed it a public APK URL and a package
 # name; it returns a screenshot per screen plus the logcat tail.
 on:
@@ -57,7 +60,7 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
-          profile: pixel_7
+          profile: pixel_6
           disable-animations: true
           disable-linux-hw-accel: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
