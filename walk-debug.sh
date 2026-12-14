@@ -200,7 +200,18 @@ if best:
 PYEOF
 )
       if [ -z "$COORDS" ]; then echo "field: '$arg' has no input under it"; else
-        echo "field: '$arg' input at $COORDS"; adb shell input tap $COORDS; sleep 2
+        echo "field: '$arg' input at $COORDS"
+        FOCUS_OK=""
+        for attempt in 1 2 3; do
+          adb shell input tap $COORDS; sleep 2
+          timeout 15 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+          adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
+          if grep -q 'class="android.widget.EditText"[^>]*focused="true"' /tmp/ui.xml 2>/dev/null; then
+            FOCUS_OK=yes; echo "field: focused on attempt $attempt"; break
+          fi
+          echo "field: not focused after attempt $attempt, tapping again"
+        done
+        [ -z "$FOCUS_OK" ] && echo "field: WARNING '$arg' never reported focus; typing may go nowhere"
       fi;;
     tapText)
       F=$(focus_line); case "$F" in *"$PKG"*) ;; *) clear_dialog || true;; esac
