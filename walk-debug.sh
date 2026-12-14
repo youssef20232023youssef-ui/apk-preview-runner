@@ -35,7 +35,7 @@ adb shell wm size | tr -d '\r'
 
 echo "== install"
 adb install -r -g app.apk 2>&1 | tee shots/install.txt
-if adb shell pm list packages | tr -d '\r' | grep -qx "package:$PKG"; then
+if adb shell pm path "$PKG" 2>/dev/null | tr -d '\r' | grep -q "^package:"; then
   echo "installed: yes"
 else
   echo "installed: NO"
