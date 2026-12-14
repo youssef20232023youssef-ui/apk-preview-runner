@@ -28,10 +28,51 @@ PKG=${PACKAGE:?PACKAGE is required}
 ACT=${NEMO_ACTIVITY:-}
 STEPS=${STEPS:-}
 
+
+# Focus line for the app under test, or whatever holds focus instead.
+focus_line() { adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1 | tr -d '\r'; }
+
+# The emulator's own launcher sometimes ANRs under load and its dialog steals focus from
+# the app. That is the emulator, not the app: dismiss it and carry on rather than
+# photographing a system dialog and calling it a screen.
+clear_dialog() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
+  HIT=$(python3 - <<'PYEOF'
+import re, sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse('/tmp/ui.xml').getroot()
+except Exception:
+    sys.exit(0)
+texts = [(n.get('text') or '') + ' ' + (n.get('content-desc') or '') for n in root.iter('node')]
+if not any('isn' in t and 'responding' in t for t in texts):
+    sys.exit(0)
+for n in root.iter('node'):
+    label = ((n.get('text') or '') + ' ' + (n.get('content-desc') or '')).strip()
+    if label in ('Wait', 'انتظر'):
+        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
+        if m:
+            x1, y1, x2, y2 = map(int, m.groups())
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            break
+PYEOF
+)
+  if [ -n "$HIT" ]; then
+    echo "dismissing a system dialog at $HIT"
+    adb shell input tap $HIT
+    sleep 3
+    return 0
+  fi
+  return 1
+}
+
 echo "== device"
 adb shell getprop ro.product.model | tr -d '\r'
 adb shell getprop ro.build.version.release | tr -d '\r'
 adb shell wm size | tr -d '\r'
+
+echo "== settle"
+sleep 10
 
 echo "== install"
 adb install -r -g app.apk 2>&1 | tee shots/install.txt
@@ -51,14 +92,25 @@ adb shell am start -W -n "$ACT" 2>&1 | tee shots/launch.txt
 
 echo "== first frame"
 FOCUSED=""
-for i in $(seq 1 25); do
-  FOCUS=$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -1 | tr -d '\r')
+for i in $(seq 1 40); do
+  FOCUS=$(focus_line)
   case "$FOCUS" in
     *"$PKG"*) FOCUSED="$FOCUS"; echo "focused after ${i}s: $FOCUS"; break;;
   esac
+  if clear_dialog; then continue; fi
+  if [ "$i" = "20" ]; then
+    echo "no focus after 20s, starting the activity once more"
+    adb shell am start -W -n "$ACT" >/dev/null 2>&1
+  fi
   sleep 1
 done
-[ -z "$FOCUSED" ] && echo "NOT FOCUSED after 25s: ${FOCUS:-no window line}"
+if [ -z "$FOCUSED" ]; then
+  echo "NOT FOCUSED after 40s: ${FOCUS:-no window line}"
+  clear_dialog || true
+  sleep 2
+  FOCUSED=$(focus_line)
+  case "$FOCUSED" in *"$PKG"*) echo "focused after dismissing a dialog: $FOCUSED";; esac
+fi
 sleep 3
 adb exec-out screencap -p > shots/00-launch.png
 
@@ -78,12 +130,15 @@ for raw in "${CMDS[@]}"; do
     swipe) IFS=',' read -r x1 y1 x2 y2 ms <<< "$arg"; adb shell input swipe "$x1" "$y1" "$x2" "$y2" "${ms:-300}"; sleep 2;;
     text) adb shell input text "$arg"; sleep 1;;
     key) adb shell input keyevent "${arg:-4}"; sleep 2;;
-    shot) adb exec-out screencap -p > "shots/$(printf '%02d' "$i")-${arg:-step}.png"; i=$((i+1));;
+    shot)
+      F=$(focus_line); case "$F" in *"$PKG"*) ;; *) clear_dialog || true;; esac
+      adb exec-out screencap -p > "shots/$(printf '%02d' "$i")-${arg:-step}.png"; i=$((i+1));;
     dump)
       adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
       adb shell cat /sdcard/ui.xml > "shots/$(printf '%02d' "$i")-${arg:-ui}.xml" 2>/dev/null
       echo "ui dump: $(wc -c < "shots/$(printf '%02d' "$i")-${arg:-ui}.xml") bytes"; i=$((i+1));;
     tapText)
+      F=$(focus_line); case "$F" in *"$PKG"*) ;; *) clear_dialog || true;; esac
       adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
       adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
       COORDS=$(python3 - "$arg" <<'PYEOF'
