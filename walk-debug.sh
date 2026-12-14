@@ -15,6 +15,9 @@
 #               text:hello        type text
 #               key:4             keyevent (4 = back, 3 = home)
 #               shot:name         screenshot to shots/NN-name.png
+#               dump:name         save the UI hierarchy to shots/NN-name.xml
+#               tapText:TEXT      tap the element whose text or content-desc contains TEXT
+#                                 (no coordinates needed - this is how an unknown screen gets walked)
 #
 # Always writes shots/00-launch.png, shots/99-last.png, shots/logcat.txt,
 # shots/install.txt, shots/launch.txt, and prints a crash verdict.
@@ -76,6 +79,32 @@ for raw in "${CMDS[@]}"; do
     text) adb shell input text "$arg"; sleep 1;;
     key) adb shell input keyevent "${arg:-4}"; sleep 2;;
     shot) adb exec-out screencap -p > "shots/$(printf '%02d' "$i")-${arg:-step}.png"; i=$((i+1));;
+    dump)
+      adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+      adb shell cat /sdcard/ui.xml > "shots/$(printf '%02d' "$i")-${arg:-ui}.xml" 2>/dev/null
+      echo "ui dump: $(wc -c < "shots/$(printf '%02d' "$i")-${arg:-ui}.xml") bytes"; i=$((i+1));;
+    tapText)
+      adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+      adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
+      COORDS=$(python3 - "$arg" <<'PYEOF'
+import re, sys, xml.etree.ElementTree as ET
+want = sys.argv[1]
+try:
+    root = ET.parse('/tmp/ui.xml').getroot()
+except Exception as e:
+    print('', end=''); sys.exit(0)
+for node in root.iter('node'):
+    text = (node.get('text') or '') + ' ' + (node.get('content-desc') or '')
+    if want in text:
+        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
+        if m:
+            x1, y1, x2, y2 = map(int, m.groups())
+            print((x1 + x2) // 2, (y1 + y2) // 2); break
+PYEOF
+)
+      if [ -z "$COORDS" ]; then echo "tapText: '$arg' not on screen"; else
+        echo "tapText: '$arg' at $COORDS"; adb shell input tap $COORDS; sleep 3
+      fi;;
     *) echo "unknown step: $cmd";;
   esac
 done
