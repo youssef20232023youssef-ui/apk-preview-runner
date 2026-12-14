@@ -16,6 +16,7 @@
 #               key:4             keyevent (4 = back, 3 = home)
 #               shot:name         screenshot to shots/NN-name.png
 #               dump:name         save the UI hierarchy to shots/NN-name.xml
+#               hideIme           close the keyboard if it is up (back closes the IME, not the screen)
 #               tapText:TEXT      tap the element whose text or content-desc contains TEXT
 #                                 (no coordinates needed - this is how an unknown screen gets walked)
 #
@@ -36,7 +37,7 @@ focus_line() { adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | 
 # the app. That is the emulator, not the app: dismiss it and carry on rather than
 # photographing a system dialog and calling it a screen.
 clear_dialog() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  timeout 20 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
   HIT=$(python3 - <<'PYEOF'
 import re, sys, xml.etree.ElementTree as ET
@@ -129,17 +130,23 @@ for raw in "${CMDS[@]}"; do
     tap) adb shell input tap ${arg/,/ }; sleep 2;;
     swipe) IFS=',' read -r x1 y1 x2 y2 ms <<< "$arg"; adb shell input swipe "$x1" "$y1" "$x2" "$y2" "${ms:-300}"; sleep 2;;
     text) adb shell input text "$arg"; sleep 1;;
+    hideIme)
+      if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+        adb shell input keyevent 4; sleep 1; echo "keyboard closed"
+      else
+        echo "keyboard not shown"
+      fi;;
     key) adb shell input keyevent "${arg:-4}"; sleep 2;;
     shot)
       F=$(focus_line); case "$F" in *"$PKG"*) ;; *) clear_dialog || true;; esac
       adb exec-out screencap -p > "shots/$(printf '%02d' "$i")-${arg:-step}.png"; i=$((i+1));;
     dump)
-      adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+      timeout 20 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
       adb shell cat /sdcard/ui.xml > "shots/$(printf '%02d' "$i")-${arg:-ui}.xml" 2>/dev/null
       echo "ui dump: $(wc -c < "shots/$(printf '%02d' "$i")-${arg:-ui}.xml") bytes"; i=$((i+1));;
     tapText)
       F=$(focus_line); case "$F" in *"$PKG"*) ;; *) clear_dialog || true;; esac
-      adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+      timeout 20 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
       adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
       COORDS=$(python3 - "$arg" <<'PYEOF'
 import re, sys, xml.etree.ElementTree as ET
