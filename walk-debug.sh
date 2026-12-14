@@ -17,6 +17,9 @@
 #               shot:name         screenshot to shots/NN-name.png
 #               dump:name         save the UI hierarchy to shots/NN-name.xml
 #               hideIme           close the keyboard if it is up (back closes the IME, not the screen)
+#               field:LABEL       tap the text input that sits under the label LABEL
+#                                 (a Compose field's label is a separate node, so tapping the
+#                                  label focuses nothing - this finds the EditText below it)
 #               tapText:TEXT      tap the element whose text or content-desc contains TEXT
 #                                 (no coordinates needed - this is how an unknown screen gets walked)
 #
@@ -144,6 +147,47 @@ for raw in "${CMDS[@]}"; do
       timeout 20 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
       adb shell cat /sdcard/ui.xml > "shots/$(printf '%02d' "$i")-${arg:-ui}.xml" 2>/dev/null
       echo "ui dump: $(wc -c < "shots/$(printf '%02d' "$i")-${arg:-ui}.xml") bytes"; i=$((i+1));;
+    field)
+      timeout 20 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+      adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
+      COORDS=$(python3 - "$arg" <<'PYEOF'
+import re, sys, xml.etree.ElementTree as ET
+want = sys.argv[1]
+def box(n):
+    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
+    return tuple(map(int, m.groups())) if m else None
+try:
+    root = ET.parse('/tmp/ui.xml').getroot()
+except Exception:
+    sys.exit(0)
+label = None
+for n in root.iter('node'):
+    if want in ((n.get('text') or '') + ' ' + (n.get('content-desc') or '')):
+        b = box(n)
+        if b:
+            label = b
+            break
+if label is None:
+    sys.exit(0)
+best = None
+for n in root.iter('node'):
+    if 'EditText' not in (n.get('class') or ''):
+        continue
+    b = box(n)
+    if b and b[1] >= label[3] - 8 and (best is None or b[1] < best[1]):
+        best = b
+if best is None:
+    for n in root.iter('node'):
+        b = box(n)
+        if b and (n.get('focusable') == 'true') and b[1] >= label[3] - 8 and (best is None or b[1] < best[1]):
+            best = b
+if best:
+    print((best[0] + best[2]) // 2, (best[1] + best[3]) // 2)
+PYEOF
+)
+      if [ -z "$COORDS" ]; then echo "field: '$arg' has no input under it"; else
+        echo "field: '$arg' input at $COORDS"; adb shell input tap $COORDS; sleep 2
+      fi;;
     tapText)
       F=$(focus_line); case "$F" in *"$PKG"*) ;; *) clear_dialog || true;; esac
       timeout 20 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
