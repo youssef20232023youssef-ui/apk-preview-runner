@@ -132,7 +132,21 @@ for raw in "${CMDS[@]}"; do
     wait) sleep "${arg:-2}";;
     tap) adb shell input tap ${arg/,/ }; sleep 2;;
     swipe) IFS=',' read -r x1 y1 x2 y2 ms <<< "$arg"; adb shell input swipe "$x1" "$y1" "$x2" "$y2" "${ms:-300}"; sleep 2;;
-    text) adb shell input text "$arg"; sleep 1;;
+    text)
+      adb shell input text "$arg"; sleep 2
+      timeout 15 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+      adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
+      LANDED=$(python3 - <<'PYEOF'
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse('/tmp/ui.xml').getroot()
+except Exception:
+    print(''); raise SystemExit
+vals = [n.get('text') or '' for n in root.iter('node') if 'EditText' in (n.get('class') or '')]
+print(' | '.join(v for v in vals if v))
+PYEOF
+)
+      echo "fields now hold: $LANDED";;
     hideIme)
       if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
         adb shell input keyevent 4; sleep 1; echo "keyboard closed"
