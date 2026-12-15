@@ -78,6 +78,8 @@ jobs:
           NEMO_PASS: ${{ secrets.NEMO_TEACHER_PASS }}
           NEMO_ADMIN_USER: ${{ secrets.NEMO_ADMIN_USER }}
           NEMO_ADMIN_PASS: ${{ secrets.NEMO_ADMIN_PASS }}
+          NEMO_PARENT_USER: ${{ secrets.NEMO_PARENT_USER }}
+          NEMO_PARENT_PASS: ${{ secrets.NEMO_PARENT_PASS }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
