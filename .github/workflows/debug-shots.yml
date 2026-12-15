@@ -34,7 +34,7 @@ on:
         required: false
         default: 'none'
       locale:
-        description: Device locale to boot with, e.g. ar-EG. Empty leaves the default.
+        description: Device locale to set after boot, e.g. ar-EG. Empty leaves the default. The walker restarts the framework and reads the value back.
         required: false
         default: ''
 
@@ -62,7 +62,6 @@ jobs:
         id: emu
         run: |
           EXTRA=""
-          if [ -n "${{ inputs.locale }}" ]; then EXTRA="-prop persist.sys.locale=${{ inputs.locale }}"; fi
           if [ "${{ inputs.camera }}" = "emulated" ]; then
             echo "opts=-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated $EXTRA" >> "$GITHUB_OUTPUT"
           else
@@ -74,6 +73,7 @@ jobs:
           PACKAGE: ${{ inputs.package }}
           NEMO_ACTIVITY: ${{ inputs.activity }}
           STEPS: ${{ inputs.steps }}
+          NEMO_LOCALE: ${{ inputs.locale }}
           NEMO_USER: ${{ secrets.NEMO_TEACHER_USER }}
           NEMO_PASS: ${{ secrets.NEMO_TEACHER_PASS }}
         uses: reactivecircus/android-emulator-runner@v2

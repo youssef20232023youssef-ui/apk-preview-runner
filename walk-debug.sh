@@ -79,6 +79,24 @@ adb shell getprop ro.product.model | tr -d '\r'
 adb shell getprop ro.build.version.release | tr -d '\r'
 adb shell wm size | tr -d '\r'
 
+echo "== locale"
+if [ -n "${NEMO_LOCALE:-}" ]; then
+  adb root >/dev/null 2>&1 || true
+  sleep 2
+  adb shell setprop persist.sys.locale "$NEMO_LOCALE" 2>&1 | head -2
+  adb shell setprop persist.sys.language "${NEMO_LOCALE%%-*}" 2>&1 | head -2
+  adb shell stop 2>&1 | head -2
+  sleep 2
+  adb shell start 2>&1 | head -2
+  for i in $(seq 1 40); do
+    B=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+    [ "$B" = "1" ] && break
+    sleep 2
+  done
+  sleep 5
+fi
+echo "locale read-back: persist.sys.locale=$(adb shell getprop persist.sys.locale | tr -d '\r') language=$(adb shell getprop persist.sys.language | tr -d '\r')"
+
 echo "== settle"
 sleep 10
 
