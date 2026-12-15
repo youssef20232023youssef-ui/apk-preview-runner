@@ -16,6 +16,7 @@
 #               key:4             keyevent (4 = back, 3 = home)
 #               shot:name         screenshot to shots/NN-name.png
 #               dump:name         save the UI hierarchy to shots/NN-name.xml
+#               sh:COMMAND        run a device shell command (no ';' inside it)
 #               clear             empty the focused field (a prefilled field would otherwise
 #                                 receive the new text appended to the old)
 #               hideIme           close the keyboard if it is up (back closes the IME, not the screen)
@@ -150,6 +151,12 @@ print(' | '.join(v for v in vals if v))
 PYEOF
 )
       echo "fields now hold: $LANDED";;
+    sh)
+      # Run a device-side command, e.g. cmd connectivity airplane-mode enable.
+      # No ';' inside the command: steps are ';'-separated.
+      echo "sh: $arg"
+      adb shell $arg 2>&1 | head -5
+      sleep 2;;
     clear)
       # empty the focused field: jump to the end and delete a field's worth of characters
       adb shell input keyevent 123
