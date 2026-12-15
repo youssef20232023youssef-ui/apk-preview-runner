@@ -136,6 +136,13 @@ for raw in "${CMDS[@]}"; do
     wait) sleep "${arg:-2}";;
     tap) adb shell input tap ${arg/,/ }; sleep 2;;
     swipe) IFS=',' read -r x1 y1 x2 y2 ms <<< "$arg"; adb shell input swipe "$x1" "$y1" "$x2" "$y2" "${ms:-300}"; sleep 2;;
+    textEnv)
+      # Type the value of an environment variable without printing it.
+      VAL="${!arg:-}"
+      if [ -z "$VAL" ]; then echo "textEnv: $arg is empty"; else
+        echo "textEnv: typing $arg (${#VAL} chars, value not shown)"
+        adb shell input text "$VAL"; sleep 2
+      fi;;
     text)
       adb shell input text "$arg"; sleep 2
       timeout 15 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1

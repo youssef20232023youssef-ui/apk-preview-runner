@@ -68,6 +68,8 @@ jobs:
           PACKAGE: ${{ inputs.package }}
           NEMO_ACTIVITY: ${{ inputs.activity }}
           STEPS: ${{ inputs.steps }}
+          NEMO_USER: ${{ secrets.NEMO_TEACHER_USER }}
+          NEMO_PASS: ${{ secrets.NEMO_TEACHER_PASS }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
