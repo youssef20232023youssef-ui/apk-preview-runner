@@ -29,6 +29,10 @@ on:
         description: Short name for the artifact, e.g. connect-claude
         required: false
         default: debug
+      camera:
+        description: Emulated cameras - 'emulated' gives the app a front camera to open
+        required: false
+        default: 'none'
 
 jobs:
   debug-shots:
@@ -50,6 +54,15 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
 
+      - name: Emulator options
+        id: emu
+        run: |
+          if [ "${{ inputs.camera }}" = "emulated" ]; then
+            echo "opts=-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated" >> "$GITHUB_OUTPUT"
+          else
+            echo "opts=-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Boot an emulator, install, launch, walk, photograph
         env:
           PACKAGE: ${{ inputs.package }}
@@ -63,7 +76,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           disable-linux-hw-accel: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-options: ${{ steps.emu.outputs.opts }}
           script: bash walk-debug.sh
 
       - name: Upload screenshots and logcat
