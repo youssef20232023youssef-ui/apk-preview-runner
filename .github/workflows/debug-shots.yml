@@ -33,6 +33,10 @@ on:
         description: Emulated cameras - 'emulated' gives the app a front camera to open
         required: false
         default: 'none'
+      locale:
+        description: Device locale to boot with, e.g. ar-EG. Empty leaves the default.
+        required: false
+        default: ''
 
 jobs:
   debug-shots:
@@ -57,10 +61,12 @@ jobs:
       - name: Emulator options
         id: emu
         run: |
+          EXTRA=""
+          if [ -n "${{ inputs.locale }}" ]; then EXTRA="-prop persist.sys.locale=${{ inputs.locale }}"; fi
           if [ "${{ inputs.camera }}" = "emulated" ]; then
-            echo "opts=-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated" >> "$GITHUB_OUTPUT"
+            echo "opts=-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated $EXTRA" >> "$GITHUB_OUTPUT"
           else
-            echo "opts=-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none" >> "$GITHUB_OUTPUT"
+            echo "opts=-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none $EXTRA" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Boot an emulator, install, launch, walk, photograph
