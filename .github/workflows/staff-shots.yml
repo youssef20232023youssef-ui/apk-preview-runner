@@ -1,4 +1,6 @@
 name: staff-shots
+permissions:
+  contents: read
 
 # Teacher, Admin and Owner only. Boots an emulator, installs one signed staff APK,
 # walks it with staff_driver.py and saves a screenshot of each screen it reaches.
@@ -20,8 +22,8 @@ on:
         description: Short name used in the artifact name
         required: true
         default: teacher
-      script:
-        description: Driver script in this repo
+      driver:
+        description: Driver to run, a walk*.sh file committed in this repo (validated in the step, never a free-form command)
         required: false
         default: ./walk-staff.sh
 
@@ -48,6 +50,8 @@ jobs:
           NEMO_ADMIN_USER: ${{ secrets.NEMO_ADMIN_USER }}
           NEMO_ADMIN_PASS: ${{ secrets.NEMO_ADMIN_PASS }}
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          DRIVER: ${{ inputs.driver }}
         with:
           api-level: 34
           target: google_apis
@@ -56,7 +60,10 @@ jobs:
           disable-animations: true
           disable-linux-hw-accel: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
-          script: bash ${{ inputs.script }}
+          script: |
+            case "$DRIVER" in walk*.sh) ;; *) echo "driver must be a walk*.sh file in this repo" >&2; exit 1 ;; esac
+            test -f "$DRIVER" || { echo "driver not found: $DRIVER" >&2; exit 1; }
+            bash -- "$DRIVER"
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
