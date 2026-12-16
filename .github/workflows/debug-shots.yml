@@ -1,4 +1,6 @@
 name: debug-shots
+permissions:
+  contents: read
 
 # The acceptance test for a Claude-written draft: install an unsigned-or-debug APK on a
 # real x86_64 emulator, launch it, and photograph each screen it reaches.
@@ -25,10 +27,6 @@ on:
         description: "Screens to walk, ';'-separated - wait:3 ; tap:540,2200 ; shot:name ; key:4"
         required: false
         default: ''
-      script:
-        description: 'Optional shell script to run on the runner before the emulator, with the NEMO_* secrets in env. Empty = nothing.'
-        required: false
-        default: ''
       label:
         description: Short name for the artifact, e.g. connect-claude
         required: false
@@ -49,29 +47,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Runner script
-        if: ${{ inputs.script != '' }}
-        env:
-          NEMO_USER: ${{ secrets.NEMO_TEACHER_USER }}
-          NEMO_PASS: ${{ secrets.NEMO_TEACHER_PASS }}
-          NEMO_ADMIN_USER: ${{ secrets.NEMO_ADMIN_USER }}
-          NEMO_ADMIN_PASS: ${{ secrets.NEMO_ADMIN_PASS }}
-          NEMO_PARENT_USER: ${{ secrets.NEMO_PARENT_USER }}
-          NEMO_PARENT_PASS: ${{ secrets.NEMO_PARENT_PASS }}
-          NEMO_STG_OWNER_USER: ${{ secrets.NEMO_STG_OWNER_USER }}
-          NEMO_STG_OWNER_PASS: ${{ secrets.NEMO_STG_OWNER_PASS }}
-          NEMO_STG_STAFF_USER: ${{ secrets.NEMO_STG_STAFF_USER }}
-          NEMO_STG_STAFF_PASS: ${{ secrets.NEMO_STG_STAFF_PASS }}
-          NEMO_STG_OTP: ${{ secrets.NEMO_STG_OTP }}
-          NEMO_STG_NEWPASS: ${{ secrets.NEMO_STG_NEWPASS }}
-          NEMO_STG_OWNER_CODE: ${{ secrets.NEMO_STG_OWNER_CODE }}
-        run: |
-          printf '%s\n' "${{ inputs.script }}" > /tmp/runner_script.sh
-          bash /tmp/runner_script.sh
-
       - name: Fetch the APK
+        env:
+          APK_URL: ${{ inputs.apk_url }}
         run: |
-          curl -fL --retry 3 -o app.apk "${{ inputs.apk_url }}"
+          case "$APK_URL" in
+            https://github.com/*/releases/download/*|https://drive.usercontent.google.com/*) ;;
+            *) echo "apk_url must be an https github release URL or a drive.usercontent.google.com URL" >&2; exit 1 ;;
+          esac
+          curl -fL --retry 3 --proto '=https' --proto-redir '=https' --max-redirs 5 -o app.apk "$APK_URL"
           ls -l app.apk
           file app.apk
 
@@ -84,9 +68,11 @@ jobs:
 
       - name: Emulator options
         id: emu
+        env:
+          CAMERA: ${{ inputs.camera }}
         run: |
           EXTRA=""
-          if [ "${{ inputs.camera }}" = "emulated" ]; then
+          if [ "$CAMERA" = "emulated" ]; then
             echo "opts=-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated $EXTRA" >> "$GITHUB_OUTPUT"
           else
             echo "opts=-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none $EXTRA" >> "$GITHUB_OUTPUT"
@@ -110,7 +96,6 @@ jobs:
           NEMO_STG_STAFF_PASS: ${{ secrets.NEMO_STG_STAFF_PASS }}
           NEMO_STG_OTP: ${{ secrets.NEMO_STG_OTP }}
           NEMO_STG_NEWPASS: ${{ secrets.NEMO_STG_NEWPASS }}
-          NEMO_STG_OWNER_CODE: ${{ secrets.NEMO_STG_OWNER_CODE }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
