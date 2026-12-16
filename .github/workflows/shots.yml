@@ -53,9 +53,8 @@ jobs:
           NEMO_ACTIVITY: ${{ inputs.activity }}
           PACKAGE: ${{ inputs.package }}
           TABS: ${{ inputs.tabs }}
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
           DRIVER: ${{ inputs.driver }}
+        uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: google_apis
