@@ -84,6 +84,7 @@ jobs:
           NEMO_STG_OWNER_PASS: ${{ secrets.NEMO_STG_OWNER_PASS }}
           NEMO_STG_STAFF_USER: ${{ secrets.NEMO_STG_STAFF_USER }}
           NEMO_STG_STAFF_PASS: ${{ secrets.NEMO_STG_STAFF_PASS }}
+          NEMO_STG_OTP: ${{ secrets.NEMO_STG_OTP }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
