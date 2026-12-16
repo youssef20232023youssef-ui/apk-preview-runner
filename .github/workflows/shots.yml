@@ -1,4 +1,6 @@
 name: shots
+permissions:
+  contents: read
 on:
   workflow_dispatch:
     inputs:
@@ -18,8 +20,8 @@ on:
         description: APK to install
         required: false
         default: https://github.com/youssef20232023youssef-ui/apk-preview-runner/releases/latest/download/connect.apk
-      script:
-        description: Driver script in this repo
+      driver:
+        description: Driver to run, a walk*.sh file committed in this repo (validated in the step, never a free-form command)
         required: false
         default: ./walk.sh
       package:
@@ -52,6 +54,8 @@ jobs:
           PACKAGE: ${{ inputs.package }}
           TABS: ${{ inputs.tabs }}
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          DRIVER: ${{ inputs.driver }}
         with:
           api-level: 34
           target: google_apis
@@ -60,7 +64,10 @@ jobs:
           disable-animations: true
           disable-linux-hw-accel: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: bash ${{ inputs.script }}
+          script: |
+            case "$DRIVER" in walk*.sh) ;; *) echo "driver must be a walk*.sh file in this repo" >&2; exit 1 ;; esac
+            test -f "$DRIVER" || { echo "driver not found: $DRIVER" >&2; exit 1; }
+            bash -- "$DRIVER"
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
