@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>Nemo release publish</title>
+<style>body{font-family:system-ui;margin:24px;max-width:720px}input{display:block;width:100%;padding:10px;margin:8px 0;font-size:16px}button{padding:12px 20px;font-size:16px}pre{background:#111;color:#0f0;padding:12px;white-space:pre-wrap;direction:ltr;text-align:left}</style>
+</head><body>
+<h3>Nemo — publish Connect v9</h3>
+<label>اسم المستخدم <input id="u" autocomplete="username"></label>
+<label>كلمة المرور <input id="p" type="password" autocomplete="current-password"></label>
+<button id="go">تشغيل</button>
+<pre id="out">جاهز</pre>
+<script>
+const EXEC="https://script.google.com/macros/s/AKfycbyJI-sNXhLFeqq84cKKS6PCdYKKg35buydGL0kmdKwDgm_WhyW5kSPVIWhaGmC8Fu_0/exec";
+const out=document.getElementById("out");
+const log=(m)=>{out.textContent+= "\n"+m;};
+async function post(body){
+  const r=await fetch(EXEC,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
+  const t=await r.text();
+  try{return JSON.parse(t)}catch(e){return {ok:false,error:{code:"NONJSON",message:t.slice(0,300)}}}
+}
+function env(action,payload,session){
+  const ps=JSON.stringify(payload);
+  const body={action,apiVersion:1,client:{app:"connect",versionCode:9,platform:"android",lang:"ar"},payload:JSON.parse(ps),payloadStr:ps};
+  if(session){
+    const rid=crypto.randomUUID(), ts=String(Date.now()), nonce=crypto.randomUUID();
+    body.token=session.token; body.requestId=rid; body.ts=ts; body.nonce=nonce;
+    body._sign={rid,ts,nonce,ps};
+  }
+  return body;
+}
+async function hex(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+async function sign(sessionKey,action,rid,ts,nonce,ps){
+  const msg=[action,rid,ts,nonce,await hex(ps)].join("\n");
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(sessionKey),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const sig=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(msg));
+  let bin=""; new Uint8Array(sig).forEach(b=>bin+=String.fromCharCode(b));
+  return btoa(bin);
+}
+async function call(action,payload,session){
+  const b=env(action,payload,session);
+  if(session){
+    b.sig=await sign(session.sessionKey,action,b._sign.rid,b._sign.ts,b._sign.nonce,b._sign.ps);
+    delete b._sign;
+  }
+  const r=await post(b);
+  if(!r.ok) throw new Error(action+" -> "+JSON.stringify(r.error));
+  return r.data||{};
+}
+const hash0=new URLSearchParams(location.hash.replace(/^#/,""));
+if(hash0.get("u")) document.getElementById("u").value=hash0.get("u");
+document.getElementById("go").onclick=async()=>{
+  out.textContent="بدأ التنفيذ";
+  try{
+    const u=document.getElementById("u").value.trim(), p=document.getElementById("p").value;
+    const hash=new URLSearchParams(location.hash.replace(/^#/,""));
+    let code=hash.get("code");
+    if(!code){
+      await call("owner.requestCode",{username:u});
+      log("تم طلب كود على البريد. أعد فتح الصفحة مع #code=XXXXXX");
+      return;
+    }
+    const login=await call("owner.login",{username:u,password:p,code});
+    const session={token:login.token,sessionKey:login.sessionKey};
+    log("تم الدخول كمالك");
+    const list=await call("owner.releases.list",{app:"connect"},session);
+    const rows=(list.releases||[]);
+    log("إصدارات كونكت: "+rows.map(r=>r.versionCode+":"+r.status+(r.isCurrent?"*":"")).join(", "));
+    let rel=rows.find(r=>Number(r.versionCode)===9);
+    if(!rel){
+      rel=await call("owner.releases.register",{app:"connect",versionName:"1.1.0",versionCode:9,channel:"stable",fileId:hash.get("file"),sha256:hash.get("sha"),sizeBytes:Number(hash.get("size")),notesAr:"نسخة محدثة من تطبيق أولياء الأمور.",notesEn:"Updated parent app build."},session);
+      log("تم تسجيل v9: "+rel.releaseId);
+    } else { log("صف v9 موجود: "+rel.releaseId+" "+rel.status); }
+    const pub=await call("owner.releases.publish",{releaseId:rel.releaseId},session);
+    log("تم النشر: "+JSON.stringify(pub).slice(0,300));
+    out.style.color="#0f0";
+  }catch(e){ out.style.color="#f66"; log("خطأ: "+e.message); }
+};
+</script></body></html>
