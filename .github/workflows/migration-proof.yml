@@ -1,0 +1,62 @@
+name: migration-proof
+permissions:
+  contents: read
+
+# Proves that installing a newer Connect build over an installed one keeps the app's data.
+# Nothing here needs a login or a credential: the data is the app's own preference file plus a
+# marker written inside the app's private data directory.
+on:
+  workflow_dispatch:
+    inputs:
+      v9_url:
+        description: Public https URL of the installed (old) APK
+        required: true
+      target_url:
+        description: Public https URL of the newer APK to install over it
+        required: true
+
+jobs:
+  migration-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch both APKs
+        env:
+          V9_URL: ${{ inputs.v9_url }}
+          TARGET_URL: ${{ inputs.target_url }}
+        run: |
+          case "$V9_URL" in https://*) ;; *) echo "v9_url must be https" >&2; exit 1;; esac
+          case "$TARGET_URL" in https://*) ;; *) echo "target_url must be https" >&2; exit 1;; esac
+          curl -fL --retry 3 --proto '=https' --proto-redir '=https' --max-redirs 5 -o app-v9.apk "$V9_URL"
+          curl -fL --retry 3 --proto '=https' --proto-redir '=https' --max-redirs 5 -o app-target.apk "$TARGET_URL"
+          ls -l app-v9.apk app-target.apk
+          sha256sum app-v9.apk app-target.apk
+
+      - name: Make the hardware accelerator usable
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Boot an emulator and run the migration proof
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash migration-proof.sh
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: migration-proof
+          path: shots/
+          if-no-files-found: warn
